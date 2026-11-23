@@ -1,0 +1,38 @@
+/* Health Berry brand overrides for the Unimart theme tokens.
+   Palette: #21aa5b (primary), #6dbd54 (accent leaf), #383838 (charcoal) */
+:root {
+  --hb-primary: #21aa5b;
+  --hb-primary-dark: #1a8a49;
+  --hb-leaf: #6dbd54;
+  --hb-charcoal: #383838;
+
+  --color-brand-50: #eefaf3;
+  --color-brand-100: #d6f3e2;
+  --color-brand-200: #aee6c5;
+  --color-brand-300: #82d6a4;
+  --color-brand-400: #4fc17f;
+  --color-brand-500: #2fb669;
+  --color-brand-600: #21aa5b;
+  --color-brand-700: #1a8a49;
+
+  --color-accent-50: #f1f9ec;
+  --color-accent-100: #e0f1d6;
+  --color-accent-500: #6dbd54;
+  --color-accent-700: #4a8f36;
+
+  --ink-700: 56 56 56;
+  --ink-800: 40 40 40;
+  --ink-900: 56 56 56;
+}
+
+html.dark {
+  --color-brand-50: #12261b;
+  --color-brand-100: #173523;
+}
+
+/* Hard-coded fallbacks inside the compiled theme (non color-mix browsers) */
+.bg-brand-50\/40 { background-color: #eefaf366; }
+.bg-brand-50\/50 { background-color: #eefaf380; }
+.bg-brand-50\/60 { background-color: #eefaf399; }
+
+body { font-family: "Cabin", ui-sans-serif, system-ui, sans-serif; }

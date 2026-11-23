@@ -1,0 +1,34 @@
+<?= $this->extend('layouts/field') ?>
+<?= $this->section('content') ?>
+<?php if (! $products): ?><div class="hbf-card hbf-muted">No active products available.</div><?php else: ?>
+<form method="post" action="<?= site_url($inv ? 'field/invoices/' . $inv['id'] : 'field/invoices') ?>" id="invForm">
+  <?= csrf_field() ?><input type="hidden" name="visit_id" value="<?= (int) $visit_id ?>">
+  <div id="lines">
+    <?php foreach (($items ?: [['product_id' => '', 'qty' => 1]]) as $it): ?>
+      <div class="hbf-card line">
+        <div class="hbf-field"><label>Medicine</label><select name="product_id[]" onchange="calc()">
+          <option value="" data-price="0">Select medicine</option>
+          <?php foreach ($products as $p): ?><option value="<?= $p['id'] ?>" data-price="<?= $p['sale_price'] ?>" <?= $p['id'] == $it['product_id'] ? 'selected' : '' ?>><?= esc($p['name']) ?> - <?= money($p['sale_price']) ?></option><?php endforeach; ?></select></div>
+        <div class="hbf-row" style="align-items:end;gap:10px"><div class="hbf-field" style="flex:1;margin:0"><label>Quantity</label><input type="number" min="1" name="qty[]" value="<?= (int) $it['qty'] ?>" oninput="calc()"></div>
+          <button type="button" class="hbf-btn danger sm" onclick="rm(this)">Remove</button></div>
+      </div>
+    <?php endforeach; ?>
+  </div>
+  <button type="button" class="hbf-btn alt" style="margin-bottom:12px" onclick="addLine()"><?= icon('plus', 18) ?> Add medicine</button>
+  <div class="hbf-card"><div class="hbf-row"><span>Estimated total</span><b id="total" style="font-size:20px">PKR 0</b></div>
+    <div class="hbf-muted">Final amount is calculated on the server from saved unit prices.</div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <button class="hbf-btn alt" name="do" value="draft">Save draft</button>
+    <button class="hbf-btn" name="do" value="submit">Submit</button>
+  </div>
+</form>
+<?php endif; ?>
+<?= $this->endSection() ?>
+<?= $this->section('scripts') ?>
+<script>
+function calc(){var t=0;document.querySelectorAll('.line').forEach(function(l){var s=l.querySelector('select'),q=+l.querySelector('input').value||0,p=+(s.selectedOptions[0]||{dataset:{}}).dataset.price||0;t+=p*q;});document.getElementById('total').textContent='PKR '+t.toLocaleString();}
+function addLine(){var f=document.querySelector('.line').cloneNode(true);f.querySelector('select').selectedIndex=0;f.querySelector('input').value=1;document.getElementById('lines').appendChild(f);calc();}
+function rm(b){var ls=document.querySelectorAll('.line');if(ls.length>1){b.closest('.line').remove();calc();}}
+calc();
+</script>
+<?= $this->endSection() ?>

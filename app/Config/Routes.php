@@ -1,0 +1,92 @@
+<?php
+
+use CodeIgniter\Router\RouteCollection;
+
+/** @var RouteCollection $routes */
+$routes->get('/', 'Home::index');
+
+// ---- Auth
+$routes->get('login', 'Auth::login');
+$routes->post('login', 'Auth::attempt');
+$routes->get('logout', 'Auth::logout');
+
+// ---- Back office (Super Admin / Manager / Sales User)
+$routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Admin'], static function (RouteCollection $r) {
+    $r->get('/', 'Dashboard::index', ['filter' => 'role:super_admin,manager,sales_user']);
+
+    // Invoices: all three roles (actions are guarded in the controller)
+    $r->group('invoices', ['filter' => 'role:super_admin,manager,sales_user'], static function (RouteCollection $r) {
+        $r->get('/', 'Invoices::index');
+        $r->get('(:num)', 'Invoices::show/$1');
+        $r->post('(:num)/items', 'Invoices::updateItems/$1');
+        $r->post('(:num)/(verify|return|approve|reject)', 'Invoices::decide/$1/$2');
+    });
+
+    $r->group('', ['filter' => 'role:super_admin,manager'], static function (RouteCollection $r) {
+        // Users
+        $r->get('users', 'Users::index');
+        $r->get('users/new', 'Users::form');
+        $r->get('users/(:num)/edit', 'Users::form/$1');
+        $r->post('users', 'Users::save');
+        $r->post('users/(:num)', 'Users::save/$1');
+        $r->post('users/(:num)/toggle', 'Users::toggle/$1');
+
+        // Doctors & Chemists share one controller
+        $r->get('(doctors|chemists)', 'Parties::index/$1');
+        $r->get('(doctors|chemists)/new', 'Parties::form/$1');
+        $r->post('(doctors|chemists)', 'Parties::save/$1');
+        $r->post('(doctors|chemists)/(:num)/(approve|return|reject|deactivate)', 'Parties::decide/$1/$2/$3');
+
+        // Products
+        $r->get('products', 'Products::index');
+        $r->get('products/new', 'Products::form');
+        $r->get('products/(:num)/edit', 'Products::form/$1');
+        $r->post('products', 'Products::save');
+        $r->post('products/(:num)', 'Products::save/$1');
+        $r->post('products/(:num)/toggle', 'Products::toggle/$1');
+
+        // Visits
+        $r->get('visits', 'Visits::index');
+        $r->get('visits/new', 'Visits::form');
+        $r->post('visits', 'Visits::save');
+        $r->post('visits/(:num)/(approve|reject|cancel|exc-approve|exc-reject)', 'Visits::decide/$1/$2');
+
+        // Targets
+        $r->get('targets', 'Targets::index');
+        $r->post('targets', 'Targets::save');
+
+        // Gifts
+        $r->get('gifts', 'Gifts::index');
+        $r->post('gifts', 'Gifts::save');
+        $r->post('gifts/(:num)/cancel', 'Gifts::cancel/$1');
+
+        // Reports
+        $r->get('reports', 'Reports::index');
+    });
+});
+
+// ---- Field app (mobile PWA) - Field Users and Managers (own visits)
+$routes->group('field', ['filter' => ['auth', 'role:field_user,manager'], 'namespace' => 'App\Controllers\Field'], static function (RouteCollection $r) {
+    $r->get('/', 'Home::index');
+    $r->get('visits', 'Visits::index');
+    $r->get('visits/(:num)', 'Visits::show/$1');
+    $r->post('visits/(:num)/checkin', 'Visits::checkin/$1');
+    $r->post('visits/(:num)/complete', 'Visits::complete/$1');
+
+    $r->get('(doctors|chemists)', 'Parties::index/$1');
+    $r->get('(doctors|chemists)/new', 'Parties::form/$1');
+    $r->post('(doctors|chemists)', 'Parties::save/$1');
+
+    $r->get('invoices', 'Invoices::index');
+    $r->get('invoices/new/(:num)', 'Invoices::form/$1');
+    $r->get('invoices/(:num)', 'Invoices::show/$1');
+    $r->get('invoices/(:num)/edit', 'Invoices::edit/$1');
+    $r->post('invoices', 'Invoices::save');
+    $r->post('invoices/(:num)', 'Invoices::save/$1');
+
+    $r->get('gifts', 'Gifts::index');
+    $r->post('gifts/(:num)/handover', 'Gifts::handover/$1');
+
+    $r->get('more', 'Home::more');
+    $r->get('catalogue', 'Home::catalogue');
+});

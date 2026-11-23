@@ -1,0 +1,40 @@
+<?= $this->extend('layouts/field') ?>
+<?= $this->section('content') ?>
+<?php $pct = $goal > 0 ? min(100, round($done / $goal * 100)) : 0; ?>
+
+<div class="hbf-hero">
+  <div class="hbf-muted" style="color:#cfe9d8">Today's attendance</div>
+  <div class="big"><?= $done ?>/<?= $goal ?> doctors</div>
+  <div class="hbf-muted" style="color:#cfe9d8"><?= $done >= $goal ? 'Complete - great work!' : 'Incomplete - ' . ($goal - $done) . ' more valid doctor call(s) needed' ?></div>
+  <div class="progress"><span style="width:<?= $pct ?>%"></span></div>
+</div>
+
+<div class="hbf-card hbf-install" data-install style="align-items:center;gap:10px">
+  <div style="flex:1"><b>Install Healthberry Track</b><div class="hbf-muted">Add to your home screen for quick access.</div></div>
+  <button class="hbf-btn sm" data-install-btn><?= icon('download', 16) ?> Install</button>
+</div>
+
+<div class="hbf-tiles">
+  <a class="hbf-tile" href="<?= site_url('field/visits') ?>"><div class="ico"><?= icon('calendar') ?></div><b><?= count($visits) ?></b><span>Visits today</span></a>
+  <a class="hbf-tile" href="<?= site_url('field/invoices') ?>"><div class="ico"><?= icon('receipt') ?></div><b><?= $invPending ?><?= $invReturned ? ' <small style="color:#d12626;font-size:13px">+' . $invReturned . ' returned</small>' : '' ?></b><span>Invoices in review</span></a>
+  <a class="hbf-tile" href="<?= site_url('field/gifts') ?>"><div class="ico"><?= icon('gift') ?></div><b><?= $gifts ?></b><span>Gifts to hand over</span></a>
+  <a class="hbf-tile" href="<?= site_url('field/doctors') ?>"><div class="ico"><?= icon('users') ?></div><b><?= icon('plus', 20) ?></b><span>Doctors &amp; chemists</span></a>
+</div>
+
+<?php foreach ($targets as $t): ?>
+  <div class="hbf-card">
+    <div class="hbf-row"><h3>Sales target</h3><b style="color:var(--hb-primary)"><?= $t['percent'] ?>%</b></div>
+    <div class="hb-progress" style="margin:8px 0"><span style="width:<?= min(100, $t['percent']) ?>%"></span></div>
+    <div class="hbf-row hbf-muted"><span><?= money($t['achieved']) ?> approved</span><span>of <?= money($t['amount']) ?></span></div>
+  </div>
+<?php endforeach; ?>
+
+<h3 style="margin:16px 2px 8px;font-size:16px;color:#383838">Today's visits</h3>
+<?php foreach ($visits as $v): ?>
+  <a class="hbf-card" style="display:block;text-decoration:none;color:inherit" href="<?= site_url('field/visits/' . $v['id']) ?>">
+    <div class="hbf-row"><h3><?= esc($v['doctor_name'] ?? $v['chemist_name']) ?></h3><?= status_badge($v['status']) ?></div>
+    <div class="hbf-muted"><?= esc($v['clinic_name'] ?? ucfirst($v['target_type'])) ?><?= $v['window_start'] ? ' · ' . substr($v['window_start'], 0, 5) . '-' . substr((string) $v['window_end'], 0, 5) : '' ?></div>
+  </a>
+<?php endforeach; ?>
+<?php if (! $visits): ?><div class="hbf-card hbf-muted" style="text-align:center">No visits planned for today.</div><?php endif; ?>
+<?= $this->endSection() ?>

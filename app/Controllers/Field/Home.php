@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Controllers\Field;
+
+use App\Controllers\BaseController;
+use App\Controllers\Admin\Visits as AdminVisits;
+use App\Libraries\Hb;
+
+class Home extends BaseController
+{
+    public function index()
+    {
+        AdminVisits::markMissed();
+        $me = current_user();
+        $db = db_connect();
+        $today = date('Y-m-d');
+
+        $todayVisits = $db->table('visits v')
+            ->select('v.*, d.name AS doctor_name, d.clinic_name, c.shop_name AS chemist_name')
+            ->join('doctors d', 'd.id = v.doctor_id', 'left')->join('chemists c', 'c.id = v.chemist_id', 'left')
+            ->where('v.assigned_to', $me['id'])->where('v.visit_date', $today)
+            ->whereIn('v.status', ['planned', 'checked_in', 'completed', 'pending_approval'])
+            ->orderBy('v.window_start')->get()->getResultArray();
+
+        return view('field/home', [
+            'title'   => 'Hi, ' . explode(' ', $me['name'])[0],
+            'visits'  => $todayVisits,
+            'done'    => Hb::dailyDoctorCount($me['id'], $today),
+            'goal'    => Hb::dailyTarget(),
+            'invPending' => $db->table('invoices')->where('field_user_id', $me['id'])->whereIn('status', ['submitted', 'verified'])->countAllResults(),
+            'invReturned' => $db->table('invoices')->where('field_user_id', $me['id'])->where('status', 'returned')->countAllResults(),
+            'gifts'   => $db->table('gift_requests')->where('field_user_id', $me['id'])->where('status', 'assigned')->countAllResults(),
+            'targets' => Hb::targetProgress($me['id'], $me['role']),
+        ]);
+    }
+
+    public function more()
+    {
+        $me = current_user();
+        return view('field/more', [
+            'title' => 'More', 'me' => $me,
+            'targets' => Hb::targetProgress($me['id'], $me['role']),
+            'user' => db_connect()->table('users')->where('id', $me['id'])->get()->getRowArray(),
+        ]);
+    }
+
+    public function catalogue()
+    {
+        return view('field/catalogue', [
+            'title' => 'Product catalogue', 'back' => 'field/more',
+            'rows'  => db_connect()->table('products')->where('is_active', 1)->orderBy('name')->get()->getResultArray(),
+        ]);
+    }
+}

@@ -1,0 +1,142 @@
+<?php
+
+const HB_ROLES = [
+    'super_admin' => 'Super Admin',
+    'manager'     => 'Manager',
+    'field_user'  => 'Field User',
+    'sales_user'  => 'Sales User',
+];
+
+if (! function_exists('home_for_role')) {
+    function home_for_role(?string $role): string
+    {
+        return match ($role) {
+            'field_user' => '/field',
+            'super_admin', 'manager', 'sales_user' => '/admin',
+            default => '/login',
+        };
+    }
+}
+
+if (! function_exists('role_label')) {
+    function role_label(?string $role): string
+    {
+        return HB_ROLES[$role] ?? (string) $role;
+    }
+}
+
+if (! function_exists('current_user')) {
+    function current_user(): array
+    {
+        $s = session();
+        return [
+            'id'   => (int) $s->get('user_id'),
+            'name' => $s->get('name'),
+            'role' => $s->get('role'),
+        ];
+    }
+}
+
+if (! function_exists('has_role')) {
+    function has_role(string ...$roles): bool
+    {
+        return in_array(session()->get('role'), $roles, true);
+    }
+}
+
+if (! function_exists('money')) {
+    function money($v): string
+    {
+        return 'PKR ' . number_format((float) $v, 0);
+    }
+}
+
+if (! function_exists('status_badge')) {
+    /** Returns a themed badge for a status string. */
+    function status_badge(?string $status): string
+    {
+        $status = (string) $status;
+        $map = [
+            'success' => ['active', 'approved', 'completed', 'verified', 'given', 'planned', 'checked_in'],
+            'warning' => ['pending_approval', 'manager_review', 'super_admin_review', 'submitted', 'requested', 'assigned', 'draft'],
+            'danger'  => ['rejected', 'returned', 'missed', 'cancelled', 'not_given', 'inactive'],
+        ];
+        $tone = 'ink';
+        foreach ($map as $t => $list) {
+            if (in_array($status, $list, true)) {
+                $tone = $t;
+                break;
+            }
+        }
+        $label = ucwords(str_replace('_', ' ', $status));
+        return '<span class="hb-badge hb-badge-' . $tone . '">' . esc($label) . '</span>';
+    }
+}
+
+if (! function_exists('distance_m')) {
+    /** Haversine distance in metres. */
+    function distance_m(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $r  = 6371000;
+        $a1 = deg2rad($lat1);
+        $a2 = deg2rad($lat2);
+        $dl = deg2rad($lat2 - $lat1);
+        $dg = deg2rad($lng2 - $lng1);
+        $h  = sin($dl / 2) ** 2 + cos($a1) * cos($a2) * sin($dg / 2) ** 2;
+        return 2 * $r * asin(min(1, sqrt($h)));
+    }
+}
+
+if (! function_exists('setting_val')) {
+    function setting_val(string $key, $default = null)
+    {
+        static $cache = null;
+        if ($cache === null) {
+            $cache = [];
+            foreach (db_connect()->table('settings')->get()->getResultArray() as $r) {
+                $cache[$r['skey']] = $r['svalue'];
+            }
+        }
+        return $cache[$key] ?? $default;
+    }
+}
+
+if (! function_exists('audit')) {
+    function audit(string $entity, int $id, string $action, ?string $reason = null): void
+    {
+        db_connect()->table('audit_logs')->insert([
+            'actor_id'   => (int) session()->get('user_id') ?: null,
+            'entity'     => $entity,
+            'entity_id'  => $id,
+            'action'     => $action,
+            'reason'     => $reason,
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+    }
+}
+
+if (! function_exists('icon')) {
+    /** Inline Lucide-style SVG icon (works offline, no JS). */
+    function icon(string $name, int $size = 22): string
+    {
+        static $p = [
+            'home'         => '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+            'calendar'     => '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+            'users'        => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+            'receipt'      => '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11"/>',
+            'gift'         => '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
+            'user'         => '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+            'plus'         => '<path d="M5 12h14M12 5v14"/>',
+            'map-pin'      => '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+            'camera'       => '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+            'check'        => '<path d="M20 6 9 17l-5-5"/>',
+            'chevron-left' => '<path d="m15 18-6-6 6-6"/>',
+            'log-out'      => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+            'download'     => '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+            'target'       => '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+            'pill'         => '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
+            'clock'        => '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+        ];
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$name] ?? '') . '</svg>';
+    }
+}

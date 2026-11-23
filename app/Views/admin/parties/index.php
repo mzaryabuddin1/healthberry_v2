@@ -1,0 +1,50 @@
+<?= $this->extend('layouts/admin') ?>
+<?= $this->section('content') ?>
+<?php $me = current_user(); $stages = ['manager_review', 'super_admin_review', 'active', 'returned', 'rejected', 'inactive']; ?>
+<div class="hb-toolbar">
+  <form class="hb-filters" method="get">
+    <div class="hb-field"><input class="hb-input" name="q" placeholder="Search name or area" value="<?= esc(service('request')->getGet('q')) ?>"></div>
+    <div class="hb-field"><select class="hb-select" name="status" onchange="this.form.submit()">
+      <option value="">All statuses</option>
+      <?php foreach ($stages as $s): ?><option value="<?= $s ?>" <?= $status === $s ? 'selected' : '' ?>><?= ucwords(str_replace('_', ' ', $s)) ?></option><?php endforeach; ?>
+    </select></div>
+    <button class="hb-btn hb-btn-outline">Filter</button>
+  </form>
+  <a class="hb-btn hb-btn-primary" href="<?= site_url('admin/' . $type . '/new') ?>"><i data-lucide="plus" class="h-4 w-4"></i> Add <?= esc($c['label']) ?></a>
+</div>
+
+<div class="hb-card hb-card-flush"><div class="hb-table-wrap">
+<table class="hb-table">
+  <thead><tr><th><?= esc($c['label']) ?></th><th>Area</th><th>Contact</th><th>Requested by</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  <?php foreach ($rows as $r): $stage = $r['status']; ?>
+    <tr>
+      <td><b><?= esc($r[$c['name']]) ?></b>
+        <div class="hb-sub"><?= esc($r['specialty'] ?? $r['owner_name'] ?? '') ?><?= ! empty($r['clinic_name']) ? ' · ' . esc($r['clinic_name']) : '' ?></div>
+        <?php if ($r['return_reason']): ?><div class="hb-error">Reason: <?= esc($r['return_reason']) ?></div><?php endif; ?></td>
+      <td><?= esc($r['area']) ?><?php if ($r['lat']): ?><div class="hb-sub"><a target="_blank" rel="noopener" href="https://maps.google.com/?q=<?= $r['lat'] ?>,<?= $r['lng'] ?>" style="color:var(--hb-primary)">Map pin</a></div><?php endif; ?></td>
+      <td><?= esc($r['contact']) ?></td>
+      <td><?= esc($r['requester'] ?? '-') ?></td>
+      <td><?= status_badge($stage) ?></td>
+      <td>
+        <?php
+          $actManager = $me['role'] === 'manager' && $stage === 'manager_review';
+          $actAdmin   = $me['role'] === 'super_admin' && $stage === 'super_admin_review';
+        ?>
+        <?php if ($actManager || $actAdmin): ?>
+          <form method="post" action="<?= site_url("admin/$type/{$r['id']}/approve") ?>" class="hb-actions" style="margin-bottom:6px"><?= csrf_field() ?>
+            <button class="hb-btn hb-btn-primary hb-btn-sm">Approve</button></form>
+          <form method="post" class="hb-actions" onsubmit="this.action=this.dataset.base+this.querySelector('select').value" data-base="<?= site_url("admin/$type/{$r['id']}/") ?>"><?= csrf_field() ?>
+            <select class="hb-select" style="min-height:32px;width:90px"><option value="return">Return</option><option value="reject">Reject</option></select>
+            <input class="hb-input" name="reason" placeholder="Reason" style="min-height:32px;width:130px" required>
+            <button class="hb-btn hb-btn-outline hb-btn-sm">Go</button></form>
+        <?php elseif ($me['role'] === 'super_admin' && $stage === 'active'): ?>
+          <form method="post" action="<?= site_url("admin/$type/{$r['id']}/deactivate") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-outline hb-btn-sm">Deactivate</button></form>
+        <?php endif; ?>
+      </td>
+    </tr>
+  <?php endforeach; ?>
+  <?php if (! $rows): ?><tr><td colspan="6" class="hb-empty">No <?= strtolower($c['title']) ?> found.</td></tr><?php endif; ?>
+  </tbody>
+</table></div></div>
+<?= $this->endSection() ?>

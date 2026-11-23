@@ -1,0 +1,59 @@
+<?= $this->extend('layouts/admin') ?>
+<?= $this->section('content') ?>
+
+<div class="hb-grid hb-grid-4" style="margin-bottom:16px">
+  <?php foreach ($stats as [$label, $num, $ico]): ?>
+    <div class="hb-card hb-stat">
+      <div class="ico"><i data-lucide="<?= $ico ?>" class="h-5 w-5"></i></div>
+      <div><div class="num"><?= (int) $num ?></div><div class="lbl"><?= esc($label) ?></div></div>
+    </div>
+  <?php endforeach; ?>
+  <?php if (isset($sales_month)): ?>
+    <div class="hb-card hb-stat">
+      <div class="ico"><i data-lucide="dollar-sign" class="h-5 w-5"></i></div>
+      <div><div class="num"><?= money($sales_month) ?></div><div class="lbl">Approved sales this month</div></div>
+    </div>
+  <?php endif; ?>
+</div>
+
+<?php if ($role === 'sales_user'): ?>
+  <div class="hb-card hb-card-flush">
+    <div class="hb-card-head"><h2>Verification queue</h2><a class="hb-btn hb-btn-outline hb-btn-sm" href="<?= site_url('admin/invoices') ?>">View all</a></div>
+    <div class="hb-table-wrap">
+      <table class="hb-table">
+        <thead><tr><th>Invoice</th><th>Field user</th><th>Party</th><th>Total</th><th></th></tr></thead>
+        <tbody>
+        <?php foreach ($queue as $i): ?>
+          <tr><td>#<?= esc($i['invoice_no'] ?: $i['id']) ?></td><td><?= esc($i['field_name']) ?></td>
+            <td><?= esc($i['doctor_name'] ?? $i['chemist_name'] ?? '-') ?></td><td><?= money($i['total']) ?></td>
+            <td><a class="hb-btn hb-btn-primary hb-btn-sm" href="<?= site_url('admin/invoices/' . $i['id']) ?>">Review</a></td></tr>
+        <?php endforeach; ?>
+        <?php if (! $queue): ?><tr><td colspan="5" class="hb-empty">Nothing waiting for verification.</td></tr><?php endif; ?>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<?php else: ?>
+  <div class="hb-grid hb-grid-2">
+    <div class="hb-card">
+      <h2 style="font-size:16px;font-weight:700;margin:0 0 12px">Waiting for you</h2>
+      <?php foreach ($approvals as [$label, $n, $url]): ?>
+        <a href="<?= $url ?>" style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgb(var(--surface-line));text-decoration:none;color:inherit">
+          <span><?= esc($label) ?></span><span class="hb-badge <?= $n ? 'hb-badge-warning' : 'hb-badge-ink' ?>"><?= (int) $n ?></span>
+        </a>
+      <?php endforeach; ?>
+    </div>
+    <div class="hb-card">
+      <h2 style="font-size:16px;font-weight:700;margin:0 0 12px">Target progress (current period)</h2>
+      <?php foreach ($targets as $t): ?>
+        <div style="margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;font-size:14px"><b><?= esc($t['name']) ?></b><span><?= money($t['achieved']) ?> / <?= money($t['amount']) ?> (<?= $t['percent'] ?>%)</span></div>
+          <div class="hb-progress"><span style="width:<?= min(100, $t['percent']) ?>%"></span></div>
+        </div>
+      <?php endforeach; ?>
+      <?php if (! $targets): ?><div class="hb-empty">No active targets. <a href="<?= site_url('admin/targets') ?>" style="color:var(--hb-primary)">Set one</a>.</div><?php endif; ?>
+    </div>
+  </div>
+<?php endif; ?>
+
+<?= $this->endSection() ?>
