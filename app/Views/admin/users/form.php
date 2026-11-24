@@ -1,11 +1,12 @@
 <?= $this->extend('layouts/admin') ?>
 <?= $this->section('content') ?>
 <?php $v = fn ($k, $d = '') => old($k, $u[$k] ?? $d); ?>
-<form class="hb-card" style="max-width:760px" method="post" action="<?= site_url($u ? 'admin/users/' . $u['id'] : 'admin/users') ?>">
+<form class="hb-card" method="post" action="<?= site_url($u ? 'admin/users/' . $u['id'] : 'admin/users') ?>">
   <?= csrf_field() ?>
+  <div class="hb-form-note"><span class="req">*</span> Required fields</div>
   <div class="hb-form-grid">
-    <div class="hb-field"><label>Full name</label><input class="hb-input" name="name" value="<?= esc($v('name')) ?>" required></div>
-    <div class="hb-field"><label>Login ID</label><input class="hb-input" name="login_id" value="<?= esc($v('login_id')) ?>" required autocapitalize="none"></div>
+    <div class="hb-field"><label>Full name <span class="req">*</span></label><input class="hb-input" name="name" value="<?= esc($v('name')) ?>" required></div>
+    <div class="hb-field"><label>Login ID <span class="req">*</span></label><input class="hb-input" name="login_id" value="<?= esc($v('login_id')) ?>" required autocapitalize="none"></div>
     <div class="hb-field"><label>Mobile</label><input class="hb-input" name="mobile" value="<?= esc($v('mobile')) ?>"></div>
     <div class="hb-field"><label>Email</label><input class="hb-input" type="email" name="email" value="<?= esc($v('email')) ?>"></div>
     <?php if ($me['role'] === 'super_admin'): ?>
@@ -18,7 +19,7 @@
         <?php foreach ($managers as $m): ?><option value="<?= $m['id'] ?>" <?= (string) $v('manager_id') === (string) $m['id'] ? 'selected' : '' ?>><?= esc($m['name']) ?></option><?php endforeach; ?>
       </select></div>
     <?php endif; ?>
-    <div class="hb-field"><label><?= $u ? 'New password (leave blank to keep)' : 'Password' ?></label><input class="hb-input" type="password" name="password" <?= $u ? '' : 'required' ?> autocomplete="new-password"></div>
+    <div class="hb-field"><label><?= $u ? 'New password (leave blank to keep)' : 'Password <span class="req">*</span>' ?></label><input class="hb-input" type="password" name="password" <?= $u ? '' : 'required' ?> autocomplete="new-password"></div>
     <div class="hb-field"><label>Status</label>
       <label style="display:flex;gap:8px;align-items:center;font-weight:500;min-height:42px"><input type="checkbox" name="is_active" value="1" <?= ($u['is_active'] ?? 1) ? 'checked' : '' ?>> Active</label></div>
   </div>

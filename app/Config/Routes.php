@@ -34,8 +34,10 @@ $routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Adm
         // Doctors & Chemists share one controller
         $r->get('(doctors|chemists)', 'Parties::index/$1');
         $r->get('(doctors|chemists)/new', 'Parties::form/$1');
+        $r->get('(doctors|chemists)/(:num)/edit', 'Parties::form/$1/$2');
         $r->post('(doctors|chemists)', 'Parties::save/$1');
-        $r->post('(doctors|chemists)/(:num)/(approve|return|reject|deactivate)', 'Parties::decide/$1/$2/$3');
+        $r->post('(doctors|chemists)/(:num)', 'Parties::save/$1/$2');
+        $r->post('(doctors|chemists)/(:num)/(approve|return|reject|deactivate|reactivate)', 'Parties::decide/$1/$2/$3');
 
         // Products
         $r->get('products', 'Products::index');

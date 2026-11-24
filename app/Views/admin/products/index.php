@@ -10,7 +10,7 @@
     <tr><td><b><?= esc($r['name']) ?></b></td><td><?= esc($r['sku']) ?></td><td><?= esc($r['pack']) ?> <?= esc($r['strength']) ?></td><td><?= esc($r['unit']) ?></td>
       <td><?= money($r['sale_price']) ?></td><td><?= status_badge($r['is_active'] ? 'active' : 'inactive') ?></td>
       <td><div class="hb-actions"><a class="hb-btn hb-btn-outline hb-btn-sm" href="<?= site_url('admin/products/' . $r['id'] . '/edit') ?>">Edit</a>
-        <form method="post" action="<?= site_url('admin/products/' . $r['id'] . '/toggle') ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-outline hb-btn-sm"><?= $r['is_active'] ? 'Deactivate' : 'Activate' ?></button></form></div></td></tr>
+        <form method="post" data-confirm="<?= $r['is_active'] ? 'Deactivate this product?' : 'Activate this product?' ?>" action="<?= site_url('admin/products/' . $r['id'] . '/toggle') ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-outline hb-btn-sm"><?= $r['is_active'] ? 'Deactivate' : 'Activate' ?></button></form></div></td></tr>
   <?php endforeach; ?>
   <?php if (! $rows): ?><tr><td colspan="7" class="hb-empty">No products yet.</td></tr><?php endif; ?>
   </tbody>

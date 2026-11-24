@@ -4,6 +4,7 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
 use App\Libraries\Hb;
+use App\Libraries\PartySpec;
 
 /** Doctors and Chemists: separate lists, same approval flow (Field User -> Manager -> Super Admin -> Active). */
 class Parties extends BaseController
@@ -11,12 +12,10 @@ class Parties extends BaseController
     public const CFG = [
         'doctors' => [
             'table' => 'doctors', 'label' => 'Doctor', 'title' => 'Doctors', 'name' => 'name',
-            'fields' => ['name', 'specialty', 'contact', 'clinic_name', 'address', 'area', 'lat', 'lng'],
             'photos' => ['nameplate_photo', 'clinic_photo'],
         ],
         'chemists' => [
             'table' => 'chemists', 'label' => 'Chemist', 'title' => 'Chemists', 'name' => 'shop_name',
-            'fields' => ['shop_name', 'owner_name', 'contact', 'phone', 'address', 'area', 'lat', 'lng'],
             'photos' => ['nameplate_photo', 'shop_photo'],
         ],
     ];
@@ -40,29 +39,46 @@ class Parties extends BaseController
         ]);
     }
 
-    public function form(string $type)
+    public function form(string $type, ?int $id = null)
     {
-        $c = self::CFG[$type];
-        return view('admin/parties/form', ['title' => 'Add ' . $c['label'], 'type' => $type, 'c' => $c]);
+        $c   = self::CFG[$type];
+        $row = $id ? db_connect()->table($c['table'])->where('id', $id)->get()->getRowArray() : null;
+        if ($id && ! $row) {
+            return redirect()->to('/admin/' . $type)->with('error', 'Record not found.');
+        }
+        return view('admin/parties/form', [
+            'title' => ($id ? 'Edit ' : 'Add ') . $c['label'], 'type' => $type, 'c' => $c,
+            'fields' => PartySpec::fields($type), 'row' => $row,
+        ]);
     }
 
-    public function save(string $type)
+    public function save(string $type, ?int $id = null)
     {
         $c  = self::CFG[$type];
         $db = db_connect();
         $me = current_user();
         $p  = $this->request->getPost();
 
-        if (! $this->validateData($p, [$c['name'] => 'required|min_length[2]'])) {
-            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        if (! $this->validateData($p, PartySpec::rules($type), PartySpec::messages($type))) {
+            return redirect()->back()->withInput()->with('errors', array_values($this->validator->getErrors()));
         }
 
-        $row = [];
-        foreach ($c['fields'] as $f) {
-            $row[$f] = trim((string) ($p[$f] ?? '')) ?: null;
-        }
+        $row = PartySpec::collect($type, $p);
         foreach ($c['photos'] as $ph) {
-            $row[$ph] = Hb::saveImage($this->request->getFile($ph), $type);
+            $path = Hb::saveImage($this->request->getFile($ph), $type);
+            if ($path) {
+                $row[$ph] = $path;   // keep the old photo when none is uploaded
+            }
+        }
+        $now = date('Y-m-d H:i:s');
+
+        if ($id) {
+            if (! $db->table($c['table'])->where('id', $id)->countAllResults()) {
+                return redirect()->to('/admin/' . $type)->with('error', 'Record not found.');
+            }
+            $db->table($c['table'])->where('id', $id)->update($row + ['updated_at' => $now]);
+            audit($type, $id, 'edited');
+            return redirect()->to('/admin/' . $type)->with('success', $c['label'] . ' updated.');
         }
 
         // Duplicate hint: same name + area already exists
@@ -73,8 +89,8 @@ class Parties extends BaseController
             'requested_by' => $me['id'],
             'manager_by'   => $me['role'] === 'manager' ? $me['id'] : null,
             'approved_by'  => $me['role'] === 'super_admin' ? $me['id'] : null,
-            'created_at'   => date('Y-m-d H:i:s'),
-            'updated_at'   => date('Y-m-d H:i:s'),
+            'created_at'   => $now,
+            'updated_at'   => $now,
         ];
         $db->table($c['table'])->insert($row);
         audit($type, (int) $db->insertID(), 'created');
@@ -121,6 +137,11 @@ class Parties extends BaseController
                 return redirect()->back()->with('error', 'A reason is required to ' . $action . '.');
             }
             $upd += ['status' => $action === 'return' ? 'returned' : 'rejected', 'return_reason' => $reason];
+        } elseif ($action === 'reactivate') {
+            if ($me['role'] !== 'super_admin' || $stage !== 'inactive') {
+                return redirect()->back()->with('error', 'Only Super Admin can reactivate an inactive record.');
+            }
+            $upd += ['status' => 'active'];
         } elseif ($action === 'deactivate') {
             if (! $canAdmin) {
                 return redirect()->back()->with('error', 'Only Super Admin can deactivate.');

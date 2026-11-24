@@ -41,7 +41,7 @@
           <form method="post" action="<?= site_url("admin/visits/{$r['id']}/exc-reject") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-outline hb-btn-sm">Reject</button></form>
         <?php endif; ?>
         <?php if (in_array($r['status'], ['planned', 'pending_approval'], true)): ?>
-          <form method="post" action="<?= site_url("admin/visits/{$r['id']}/cancel") ?>"><?= csrf_field() ?><input class="hb-input" name="reason" placeholder="Cancel reason" required style="min-height:32px;width:120px"><button class="hb-btn hb-btn-outline hb-btn-sm">Cancel</button></form>
+          <form method="post" data-confirm="Cancel this visit?" action="<?= site_url("admin/visits/{$r['id']}/cancel") ?>"><?= csrf_field() ?><input class="hb-input" name="reason" placeholder="Cancel reason" required style="min-height:32px;width:120px"><button class="hb-btn hb-btn-outline hb-btn-sm">Cancel</button></form>
         <?php endif; ?>
       </div></td>
     </tr>

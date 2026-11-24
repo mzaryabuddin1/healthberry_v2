@@ -5,6 +5,7 @@ namespace App\Controllers\Field;
 use App\Controllers\Admin\Parties as AdminParties;
 use App\Controllers\BaseController;
 use App\Libraries\Hb;
+use App\Libraries\PartySpec;
 
 class Parties extends BaseController
 {
@@ -21,7 +22,7 @@ class Parties extends BaseController
     public function form(string $type)
     {
         $c = AdminParties::CFG[$type];
-        return view('field/party_form', ['title' => 'Request ' . $c['label'], 'back' => 'field/' . $type, 'type' => $type, 'c' => $c]);
+        return view('field/party_form', ['title' => 'Request ' . $c['label'], 'back' => 'field/' . $type, 'type' => $type, 'c' => $c, 'fields' => PartySpec::fields($type)]);
     }
 
     public function save(string $type)
@@ -31,15 +32,16 @@ class Parties extends BaseController
         $me = current_user();
         $p  = $this->request->getPost();
 
-        if (! $this->validateData($p, [$c['name'] => 'required|min_length[2]', 'area' => 'required'])) {
-            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        $rules = PartySpec::rules($type);
+        if (! $this->validateData($p, $rules, PartySpec::messages($type))) {
+            return redirect()->back()->withInput()->with('errors', array_values($this->validator->getErrors()));
         }
-        $row = [];
-        foreach ($c['fields'] as $f) {
-            $row[$f] = trim((string) ($p[$f] ?? '')) ?: null;
-        }
+        $row = PartySpec::collect($type, $p);
         foreach ($c['photos'] as $ph) {
             $row[$ph] = Hb::saveImage($this->request->getFile($ph), $type);
+        }
+        if (! $row[$c['photos'][0]] || ! $row[$c['photos'][1]]) {
+            return redirect()->back()->withInput()->with('error', 'Both photos are required (take them with your camera).');
         }
 
         $dup = $db->table($c['table'])->select($c['name'] . ' AS n, area')->like($c['name'], (string) $row[$c['name']])->where('area', $row['area'])->get()->getResultArray();

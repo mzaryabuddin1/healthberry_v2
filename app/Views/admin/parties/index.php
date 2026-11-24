@@ -20,26 +20,38 @@
   <?php foreach ($rows as $r): $stage = $r['status']; ?>
     <tr>
       <td><b><?= esc($r[$c['name']]) ?></b>
-        <div class="hb-sub"><?= esc($r['specialty'] ?? $r['owner_name'] ?? '') ?><?= ! empty($r['clinic_name']) ? ' · ' . esc($r['clinic_name']) : '' ?></div>
+        <div class="hb-sub"><?= esc($r['specialty'] ?? $r['owner_name'] ?? '') ?><?= ! empty($r['other_specialities']) ? ', ' . esc($r['other_specialities']) : '' ?><?= ! empty($r['clinic_name']) ? ' · ' . esc($r['clinic_name']) : '' ?></div>
+        <?php if (! empty($r['qualification'])): ?><div class="hb-sub"><?= esc($r['qualification']) ?><?= $r['experience_years'] ? ' · ' . (int) $r['experience_years'] . ' yrs' : '' ?></div><?php endif; ?>
+        <?php
+          $days = $r['clinic_days'] ?? $r['open_days'] ?? '';
+          $t = [];
+          foreach ([['morning_from', 'morning_to'], ['evening_from', 'evening_to'], ['open_from', 'open_to']] as [$a, $b]) {
+              if (! empty($r[$a])) { $t[] = substr($r[$a], 0, 5) . '-' . substr((string) $r[$b], 0, 5); }
+          }
+        ?>
+        <?php if ($days || $t): ?><div class="hb-sub"><?= esc($days) ?><?= $t ? ' · ' . esc(implode(' / ', $t)) : '' ?></div><?php endif; ?>
         <?php if ($r['return_reason']): ?><div class="hb-error">Reason: <?= esc($r['return_reason']) ?></div><?php endif; ?></td>
       <td><?= esc($r['area']) ?><?php if ($r['lat']): ?><div class="hb-sub"><a target="_blank" rel="noopener" href="https://maps.google.com/?q=<?= $r['lat'] ?>,<?= $r['lng'] ?>" style="color:var(--hb-primary)">Map pin</a></div><?php endif; ?></td>
       <td><?= esc($r['contact']) ?></td>
       <td><?= esc($r['requester'] ?? '-') ?></td>
       <td><?= status_badge($stage) ?></td>
       <td>
+        <a class="hb-btn hb-btn-outline hb-btn-sm" style="margin-bottom:6px" href="<?= site_url("admin/$type/{$r['id']}/edit") ?>">Edit</a>
         <?php
           $actManager = $me['role'] === 'manager' && $stage === 'manager_review';
           $actAdmin   = $me['role'] === 'super_admin' && $stage === 'super_admin_review';
         ?>
         <?php if ($actManager || $actAdmin): ?>
-          <form method="post" action="<?= site_url("admin/$type/{$r['id']}/approve") ?>" class="hb-actions" style="margin-bottom:6px"><?= csrf_field() ?>
+          <form method="post" data-confirm="Approve this record?" action="<?= site_url("admin/$type/{$r['id']}/approve") ?>" class="hb-actions" style="margin-bottom:6px"><?= csrf_field() ?>
             <button class="hb-btn hb-btn-primary hb-btn-sm">Approve</button></form>
           <form method="post" class="hb-actions" onsubmit="this.action=this.dataset.base+this.querySelector('select').value" data-base="<?= site_url("admin/$type/{$r['id']}/") ?>"><?= csrf_field() ?>
             <select class="hb-select" style="min-height:32px;width:90px"><option value="return">Return</option><option value="reject">Reject</option></select>
             <input class="hb-input" name="reason" placeholder="Reason" style="min-height:32px;width:130px" required>
             <button class="hb-btn hb-btn-outline hb-btn-sm">Go</button></form>
+        <?php elseif ($me['role'] === 'super_admin' && $stage === 'inactive'): ?>
+          <form method="post" data-confirm="Reactivate this record?" action="<?= site_url("admin/$type/{$r['id']}/reactivate") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-primary hb-btn-sm">Reactivate</button></form>
         <?php elseif ($me['role'] === 'super_admin' && $stage === 'active'): ?>
-          <form method="post" action="<?= site_url("admin/$type/{$r['id']}/deactivate") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-outline hb-btn-sm">Deactivate</button></form>
+          <form method="post" data-confirm="Deactivate this record? It will no longer be available for visits." action="<?= site_url("admin/$type/{$r['id']}/deactivate") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-outline hb-btn-sm">Deactivate</button></form>
         <?php endif; ?>
       </td>
     </tr>

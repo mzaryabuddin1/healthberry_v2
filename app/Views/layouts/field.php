@@ -26,6 +26,7 @@ $on = static fn (string $h) => $h === 'field' ? $path === 'field' : str_starts_w
   <link rel="stylesheet" href="<?= base_url('assets/css/theme.css') ?>">
   <link rel="stylesheet" href="<?= base_url('assets/css/brand.css') ?>">
   <link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>">
+  <?= $this->renderSection('head') ?>
 </head>
 <body class="hb-field">
 <div class="hbf-shell">
@@ -71,6 +72,8 @@ $on = static fn (string $h) => $h === 'field' ? $path === 'field' : str_starts_w
     if (b && deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; document.querySelectorAll('[data-install]').forEach((el) => el.classList.remove('show')); }
   });
 </script>
+<script src="<?= base_url('assets/vendor/sweetalert2/sweetalert2.all.min.js') ?>"></script>
+<script src="<?= base_url('assets/js/hb-ajax.js') ?>"></script>
 <?= $this->renderSection('scripts') ?>
 </body>
 </html>

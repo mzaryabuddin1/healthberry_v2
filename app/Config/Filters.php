@@ -36,6 +36,7 @@ class Filters extends BaseFilters
         'performance'   => PerformanceMetrics::class,
         'auth'          => \App\Filters\AuthFilter::class,
         'role'          => \App\Filters\RoleFilter::class,
+        'ajax'          => \App\Filters\AjaxFilter::class,
     ];
 
     /**
@@ -79,6 +80,7 @@ class Filters extends BaseFilters
             // 'invalidchars',
         ],
         'after' => [
+            'ajax',
             // 'honeypot',
             // 'secureheaders',
         ],

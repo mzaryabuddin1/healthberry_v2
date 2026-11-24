@@ -31,6 +31,7 @@ $isActive = static function (string $href) use ($path): bool {
   <link rel="stylesheet" href="<?= base_url('assets/css/theme.css') ?>">
   <link rel="stylesheet" href="<?= base_url('assets/css/brand.css') ?>">
   <link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>">
+  <?= $this->renderSection('head') ?>
   <script defer src="<?= base_url('assets/main.bundle.js') ?>"></script>
 </head>
 <body data-page="<?= esc($path) ?>" data-sidebar-open="false">
@@ -86,5 +87,8 @@ $isActive = static function (string $href) use ($path): bool {
     <?= $this->renderSection('content') ?>
   </main>
 </div>
+<script src="<?= base_url('assets/vendor/sweetalert2/sweetalert2.all.min.js') ?>"></script>
+<script src="<?= base_url('assets/js/hb-ajax.js') ?>"></script>
+<?= $this->renderSection('scripts') ?>
 </body>
 </html>

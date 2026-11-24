@@ -28,12 +28,14 @@
       <input class="hb-input" id="login_id" name="login_id" value="<?= esc(old('login_id')) ?>" required autofocus autocomplete="username" autocapitalize="none">
     </div>
     <div class="hb-field">
-      <label for="password">Password</label>
+      <label for="password">Password <span class="req">*</span></label>
       <input class="hb-input" id="password" name="password" type="password" required autocomplete="current-password">
     </div>
     <button class="hb-btn hb-btn-primary hb-btn-block" type="submit">Sign in</button>
   </form>
 </div>
+<script src="<?= base_url('assets/vendor/sweetalert2/sweetalert2.all.min.js') ?>"></script>
+<script src="<?= base_url('assets/js/hb-ajax.js') ?>"></script>
 <script>
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('<?= base_url('sw.js') ?>').catch(() => {}));
 </script>

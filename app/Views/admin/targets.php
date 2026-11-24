@@ -2,13 +2,14 @@
 <?= $this->section('content') ?>
 <form class="hb-card" method="post" action="<?= site_url('admin/targets') ?>" style="margin-bottom:16px">
   <?= csrf_field() ?>
+  <div class="hb-form-note"><span class="req">*</span> Required fields</div>
   <h2 style="font-size:16px;font-weight:700;margin:0 0 12px">Set target</h2>
   <div class="hb-form-grid">
-    <div class="hb-field"><label>User</label><select class="hb-select" name="user_id" required><option value="">Select</option>
+    <div class="hb-field"><label>User <span class="req">*</span></label><select class="hb-select" name="user_id" required><option value="">Select</option>
       <?php foreach ($users as $u): ?><option value="<?= $u['id'] ?>"><?= esc($u['name']) ?> (<?= esc(role_label($u['role'])) ?>)</option><?php endforeach; ?></select></div>
-    <div class="hb-field"><label>Period start</label><input class="hb-input" type="date" name="period_start" value="<?= date('Y-m-01') ?>" required></div>
-    <div class="hb-field"><label>Period end</label><input class="hb-input" type="date" name="period_end" value="<?= date('Y-m-t') ?>" required></div>
-    <div class="hb-field"><label>Target amount (PKR)</label><input class="hb-input" name="amount" inputmode="decimal" required></div>
+    <div class="hb-field"><label>Period start <span class="req">*</span></label><input class="hb-input" type="date" name="period_start" value="<?= date('Y-m-01') ?>" required></div>
+    <div class="hb-field"><label>Period end <span class="req">*</span></label><input class="hb-input" type="date" name="period_end" value="<?= date('Y-m-t') ?>" required></div>
+    <div class="hb-field"><label>Target amount (PKR) <span class="req">*</span></label><input class="hb-input" name="amount" inputmode="decimal" required></div>
   </div>
   <button class="hb-btn hb-btn-primary">Save target</button>
   <span class="hb-sub" style="margin-left:10px">Manager targets count team and self sales (pending business confirmation).</span>

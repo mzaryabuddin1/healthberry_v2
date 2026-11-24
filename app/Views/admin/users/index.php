@@ -19,7 +19,7 @@
       <td><div class="hb-actions">
         <a class="hb-btn hb-btn-outline hb-btn-sm" href="<?= site_url('admin/users/' . $u['id'] . '/edit') ?>">Edit</a>
         <?php if ((int) $u['id'] !== current_user()['id']): ?>
-        <form method="post" action="<?= site_url('admin/users/' . $u['id'] . '/toggle') ?>"><?= csrf_field() ?>
+        <form method="post" data-confirm="<?= $u['is_active'] ? 'Deactivate this user? They will not be able to sign in.' : 'Activate this user?' ?>" action="<?= site_url('admin/users/' . $u['id'] . '/toggle') ?>"><?= csrf_field() ?>
           <button class="hb-btn hb-btn-sm <?= $u['is_active'] ? 'hb-btn-outline' : 'hb-btn-primary' ?>"><?= $u['is_active'] ? 'Deactivate' : 'Activate' ?></button>
         </form>
         <?php endif; ?>
