@@ -12,7 +12,10 @@
     <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" name="exception" value="1" <?= ! empty($g['exception']) ? 'checked' : '' ?>> GPS exceptions</label>
     <button class="hb-btn hb-btn-outline">Filter</button>
   </form>
-  <a class="hb-btn hb-btn-primary" href="<?= site_url('admin/visits/new') ?>"><i data-lucide="plus" class="h-4 w-4"></i> Plan visits</a>
+  <div class="hb-actions">
+    <a class="hb-btn hb-btn-outline" href="<?= site_url('admin/visits/copy') ?>"><i data-lucide="copy" class="h-4 w-4"></i> Copy plan to another user</a>
+    <a class="hb-btn hb-btn-primary" href="<?= site_url('admin/visits/new') ?>"><i data-lucide="plus" class="h-4 w-4"></i> Plan visits</a>
+  </div>
 </div>
 
 <div class="hb-card hb-card-flush"><div class="hb-table-wrap">
@@ -33,12 +36,12 @@
         <?php if ($r['exception_reason']): ?><div class="hb-sub">Reason: <?= esc($r['exception_reason']) ?></div><?php endif; ?></td>
       <td><div class="hb-actions">
         <?php if ($r['status'] === 'pending_approval' && $me['role'] === 'super_admin'): ?>
-          <form method="post" action="<?= site_url("admin/visits/{$r['id']}/approve") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-primary hb-btn-sm">Approve</button></form>
-          <form method="post" action="<?= site_url("admin/visits/{$r['id']}/reject") ?>"><?= csrf_field() ?><input class="hb-input" name="reason" placeholder="Reason" required style="min-height:32px;width:110px"><button class="hb-btn hb-btn-outline hb-btn-sm">Reject</button></form>
+          <form method="post" data-confirm="Approve this visit?" action="<?= site_url("admin/visits/{$r['id']}/approve") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-primary hb-btn-sm">Approve</button></form>
+          <form method="post" data-confirm="Reject this visit?" action="<?= site_url("admin/visits/{$r['id']}/reject") ?>"><?= csrf_field() ?><input class="hb-input" name="reason" placeholder="Reason" required style="min-height:32px;width:110px"><button class="hb-btn hb-btn-outline hb-btn-sm">Reject</button></form>
         <?php endif; ?>
         <?php if ($r['exception_status'] === 'pending'): ?>
-          <form method="post" action="<?= site_url("admin/visits/{$r['id']}/exc-approve") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-primary hb-btn-sm">Accept punch</button></form>
-          <form method="post" action="<?= site_url("admin/visits/{$r['id']}/exc-reject") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-outline hb-btn-sm">Reject</button></form>
+          <form method="post" data-confirm="Accept this punch exception?" action="<?= site_url("admin/visits/{$r['id']}/exc-approve") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-primary hb-btn-sm">Accept punch</button></form>
+          <form method="post" data-confirm="Reject this punch exception?" action="<?= site_url("admin/visits/{$r['id']}/exc-reject") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-outline hb-btn-sm">Reject</button></form>
         <?php endif; ?>
         <?php if (in_array($r['status'], ['planned', 'pending_approval'], true)): ?>
           <form method="post" data-confirm="Cancel this visit?" action="<?= site_url("admin/visits/{$r['id']}/cancel") ?>"><?= csrf_field() ?><input class="hb-input" name="reason" placeholder="Cancel reason" required style="min-height:32px;width:120px"><button class="hb-btn hb-btn-outline hb-btn-sm">Cancel</button></form>

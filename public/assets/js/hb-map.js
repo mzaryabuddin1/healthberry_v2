@@ -55,14 +55,60 @@
     else alert(text);
   }
 
-  // Use my location
-  document.getElementById('map_locate_btn').addEventListener('click', function () {
+  // Use my location: button under the search box + a crosshair control on the map
+  var accuracy = null, locating = false;
+  var locateBtn = document.getElementById('map_locate_btn');
+
+  function setLocating(on) {
+    locating = on;
+    locateBtn.disabled = on;
+    if (on) { locateBtn.dataset.label = locateBtn.textContent; locateBtn.textContent = 'Locating…'; }
+    else if (locateBtn.dataset.label) locateBtn.textContent = locateBtn.dataset.label;
+  }
+
+  function locate() {
+    if (locating) return;
     if (!navigator.geolocation) return toast('error', 'Location is not supported on this device.');
-    navigator.geolocation.getCurrentPosition(function (p) {
-      place(L.latLng(p.coords.latitude, p.coords.longitude), 17);
-    }, function () { toast('error', 'Could not get your location. Allow location access or click the map.'); },
-    { enableHighAccuracy: true, timeout: 15000 });
+    setLocating(true);
+    function ok(p) {
+      setLocating(false);
+      var ll = L.latLng(p.coords.latitude, p.coords.longitude);
+      place(ll, 17);
+      if (accuracy) map.removeLayer(accuracy);
+      accuracy = L.circle(ll, { radius: p.coords.accuracy || 0, weight: 1, color: '#21aa5b', fillOpacity: .12 }).addTo(map);
+      toast('success', 'Location set (±' + Math.round(p.coords.accuracy || 0) + ' m)');
+    }
+    function fail(err) {
+      setLocating(false);
+      var msg = err && err.code === 1 ? 'Location permission is blocked. Allow it in the browser address bar, or click the map.'
+        : err && err.code === 3 ? 'Location request timed out. Try again or click the map.'
+        : 'Could not get your location. Click the map instead.';
+      toast('error', msg);
+    }
+    // Precise GPS first; if it fails (common on desktops) retry with network location.
+    navigator.geolocation.getCurrentPosition(ok, function (err) {
+      if (err && err.code === 1) return fail(err);
+      navigator.geolocation.getCurrentPosition(ok, fail, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
+    }, { enableHighAccuracy: true, timeout: 8000 });
+  }
+
+  locateBtn.addEventListener('click', locate);
+
+  var LocateControl = L.Control.extend({
+    options: { position: 'topleft' },
+    onAdd: function () {
+      var a = L.DomUtil.create('a', 'leaflet-bar leaflet-control hb-locate-ctl');
+      a.href = '#'; a.title = 'Use my location'; a.setAttribute('role', 'button');
+      a.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>';
+      L.DomEvent.disableClickPropagation(a);
+      L.DomEvent.on(a, 'click', function (e) { L.DomEvent.preventDefault(e); locate(); });
+      return a;
+    }
   });
+  new LocateControl().addTo(map);
+
+  // Add form, or an edit with no saved location: drop the pin on the user's current position straight away.
+  if (!hasPin) locate();
 
   // Search a place (OpenStreetMap Nominatim, only when the user presses Search)
   function search() {

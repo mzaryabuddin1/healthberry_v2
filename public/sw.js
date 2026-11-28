@@ -1,5 +1,5 @@
 /* Healthberry Track service worker: app-shell caching + offline fallback */
-const VERSION = 'hb-v1';
+const VERSION = 'hb-v2';
 const SHELL = [
   '/offline.html',
   '/assets/css/theme.css',
@@ -26,7 +26,16 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
 
-  // Static assets: cache-first
+  // Scripts and styles: network-first so updates are picked up, cache only as offline fallback
+  if (/\.(js|css)$/.test(url.pathname)) {
+    e.respondWith(fetch(req).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
+      return res;
+    }).catch(() => caches.match(req)));
+    return;
+  }
+
+  // Other static assets: cache-first
   if (url.pathname.startsWith('/assets/')) {
     e.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {

@@ -85,5 +85,13 @@
     }
   });
 
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-logout]');
+    if (!a) return;
+    e.preventDefault();
+    Modal.fire({ icon: 'question', title: 'Sign out?', showCancelButton: true, confirmButtonText: 'Yes, sign out' })
+      .then(function (r) { if (r.isConfirmed) location.href = a.href; });
+  });
+
   window.HB = { toast: function (icon, title) { Toast.fire({ icon: icon, title: title }); } };
 })();

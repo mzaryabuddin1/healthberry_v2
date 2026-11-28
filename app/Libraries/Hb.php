@@ -160,6 +160,35 @@ class Hb
         return 'uploads/' . $dir . '/' . $name;
     }
 
+    /**
+     * Save an optional upload. Returns [path|null, error|null]: no file chosen => [null, null].
+     *
+     * @param list<string> $mimes
+     */
+    public static function saveUpload($file, string $dir, array $mimes, int $maxBytes, string $label): array
+    {
+        if (! $file || $file->getError() === UPLOAD_ERR_NO_FILE) {
+            return [null, null];
+        }
+        if (! $file->isValid() || $file->hasMoved()) {
+            return [null, "$label could not be uploaded."];
+        }
+        if (! in_array($file->getMimeType(), $mimes, true)) {
+            return [null, "$label has an unsupported file type."];
+        }
+        if ($file->getSize() > $maxBytes) {
+            return [null, "$label is too large (max " . round($maxBytes / 1048576) . ' MB).'];
+        }
+        $target = FCPATH . 'uploads/' . $dir;
+        if (! is_dir($target)) {
+            mkdir($target, 0775, true);
+        }
+        $name = $file->getRandomName();
+        $file->move($target, $name);
+
+        return ['uploads/' . $dir . '/' . $name, null];
+    }
+
     /** Label for the party (doctor or chemist) of a visit/invoice row. */
     public static function partyName(array $row): string
     {

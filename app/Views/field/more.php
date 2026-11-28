@@ -26,5 +26,5 @@
 <a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/catalogue') ?>"><?= icon('pill', 18) ?> Product catalogue</a>
 <a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/gifts') ?>"><?= icon('gift', 18) ?> My gifts</a>
 <?php if ($me['role'] === 'manager'): ?><a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('admin') ?>">Open back office</a><?php endif; ?>
-<a class="hbf-btn danger" href="<?= site_url('logout') ?>"><?= icon('log-out', 18) ?> Sign out</a>
+<a class="hbf-btn danger" data-logout href="<?= site_url('logout') ?>"><?= icon('log-out', 18) ?> Sign out</a>
 <?= $this->endSection() ?>

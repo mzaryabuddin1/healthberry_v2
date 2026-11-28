@@ -13,6 +13,7 @@ $routes->get('logout', 'Auth::logout');
 // ---- Back office (Super Admin / Manager / Sales User)
 $routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Admin'], static function (RouteCollection $r) {
     $r->get('/', 'Dashboard::index', ['filter' => 'role:super_admin,manager,sales_user']);
+    $r->get('team', 'Dashboard::team', ['filter' => 'role:super_admin,manager,sales_user']);
 
     // Invoices: all three roles (actions are guarded in the controller)
     $r->group('invoices', ['filter' => 'role:super_admin,manager,sales_user'], static function (RouteCollection $r) {
@@ -41,6 +42,7 @@ $routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Adm
 
         // Products
         $r->get('products', 'Products::index');
+        $r->get('products/catalogue', 'Products::catalogue');
         $r->get('products/new', 'Products::form');
         $r->get('products/(:num)/edit', 'Products::form/$1');
         $r->post('products', 'Products::save');
@@ -51,6 +53,9 @@ $routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Adm
         $r->get('visits', 'Visits::index');
         $r->get('visits/new', 'Visits::form');
         $r->post('visits', 'Visits::save');
+        $r->get('visits/copy', 'Visits::copyForm');
+        $r->get('visits/copy-preview', 'Visits::copyPreview');
+        $r->post('visits/copy', 'Visits::copySave');
         $r->post('visits/(:num)/(approve|reject|cancel|exc-approve|exc-reject)', 'Visits::decide/$1/$2');
 
         // Targets
@@ -60,6 +65,13 @@ $routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Adm
         // Gifts
         $r->get('gifts', 'Gifts::index');
         $r->post('gifts', 'Gifts::save');
+        $r->get('gifts/stock', 'Gifts::stock');
+        $r->post('gifts/stock', 'Gifts::addStock');
+        $r->post('gifts/stock/write-off', 'Gifts::writeOff');
+        $r->post('gifts/items/(:num)/toggle', 'Gifts::toggleItem/$1');
+        $r->get('gifts/log', 'Gifts::log');
+        $r->post('gifts/(:num)/approve', 'Gifts::approve/$1');
+        $r->post('gifts/(:num)/reject', 'Gifts::reject/$1');
         $r->post('gifts/(:num)/cancel', 'Gifts::cancel/$1');
 
         // Reports
@@ -87,7 +99,10 @@ $routes->group('field', ['filter' => ['auth', 'role:field_user,manager'], 'names
     $r->post('invoices/(:num)', 'Invoices::save/$1');
 
     $r->get('gifts', 'Gifts::index');
+    $r->get('gifts/new', 'Gifts::form');
+    $r->post('gifts', 'Gifts::request');
     $r->post('gifts/(:num)/handover', 'Gifts::handover/$1');
+    $r->post('gifts/(:num)/cancel', 'Gifts::cancel/$1');
 
     $r->get('more', 'Home::more');
     $r->get('catalogue', 'Home::catalogue');

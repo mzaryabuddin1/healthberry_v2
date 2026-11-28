@@ -35,7 +35,7 @@ $showExc = session()->getFlashdata('show_exception') || $v['exception_status'] =
 <?php endif; ?>
 
 <?php if ($v['status'] === 'checked_in'): ?>
-<form class="hbf-card" method="post" action="<?= site_url("field/visits/{$v['id']}/complete") ?>">
+<form class="hbf-card" method="post" data-confirm="Complete this visit? You cannot edit it afterwards." action="<?= site_url("field/visits/{$v['id']}/complete") ?>">
   <?= csrf_field() ?>
   <h3 style="margin-bottom:10px">Complete visit</h3>
   <div class="hbf-field"><label>Result</label><select name="result" required>

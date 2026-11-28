@@ -28,7 +28,7 @@ $on = static fn (string $h) => $h === 'field' ? $path === 'field' : str_starts_w
   <link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>">
   <?= $this->renderSection('head') ?>
 </head>
-<body class="hb-field">
+<body class="hbf-app">
 <div class="hbf-shell">
   <div class="hbf-offline">You are offline. Some actions need internet.</div>
   <header class="hbf-top">

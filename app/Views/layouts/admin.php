@@ -76,7 +76,7 @@ $isActive = static function (string $href) use ($path): bool {
         <span class="block text-[14px] font-semibold text-ink-900"><?= esc($user['name']) ?></span>
         <span class="block text-[12px] text-ink-400"><?= esc(role_label($role)) ?></span>
       </span>
-      <a href="<?= site_url('logout') ?>" class="hb-btn hb-btn-outline hb-btn-sm"><i data-lucide="log-out" class="h-4 w-4"></i> Logout</a>
+      <a href="<?= site_url('logout') ?>" data-logout class="hb-btn hb-btn-outline hb-btn-sm"><i data-lucide="log-out" class="h-4 w-4"></i> Logout</a>
     </div>
   </header>
 

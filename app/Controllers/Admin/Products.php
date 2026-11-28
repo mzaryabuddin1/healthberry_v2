@@ -3,6 +3,7 @@
 namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
+use App\Libraries\Hb;
 
 class Products extends BaseController
 {
@@ -10,6 +11,13 @@ class Products extends BaseController
     {
         $rows = db_connect()->table('products')->orderBy('name')->get()->getResultArray();
         return view('admin/products/index', ['title' => 'Products', 'rows' => $rows]);
+    }
+
+    public function catalogue()
+    {
+        $rows = db_connect()->table('products')->where('is_active', 1)->orderBy("name")->get()->getResultArray();
+
+        return view('admin/products/catalogue', ['title' => 'Product catalogue', 'rows' => $rows]);
     }
 
     public function form(?int $id = null)
@@ -28,6 +36,8 @@ class Products extends BaseController
             'name'       => 'required|max_length[150]',
             'sku'        => 'required|max_length[60]|is_unique[products.sku,id,' . ($id ?? 0) . ']',
             'sale_price' => 'required|decimal|greater_than_equal_to[0]',
+            'mrp'        => 'permit_empty|decimal|greater_than_equal_to[0]',
+            'tp'         => 'permit_empty|decimal|greater_than_equal_to[0]',
         ];
         if (! $this->validateData($post, $rules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
@@ -38,6 +48,24 @@ class Products extends BaseController
             'sale_price' => $post['sale_price'], 'is_active' => isset($post['is_active']) ? 1 : 0,
             'updated_at' => date('Y-m-d H:i:s'),
         ];
+        $row['mrp'] = ($post['mrp'] ?? '') === '' ? null : $post['mrp'];
+        $row['tp']  = ($post['tp'] ?? '') === '' ? null : $post['tp'];
+
+        // Optional uploads; an existing picture / leaflet is kept when no new file is chosen.
+        $imgMimes = ['image/jpeg', 'image/png', 'image/webp'];
+        [$img, $e1]  = Hb::saveUpload($this->request->getFile('image'), 'products', $imgMimes, 4 * 1048576, 'Product picture');
+        [$leaf, $e2] = Hb::saveUpload($this->request->getFile('leaflet'), 'products', array_merge($imgMimes, ['application/pdf']), 10 * 1048576, 'Leaflet');
+        $errors = array_values(array_filter([$e1, $e2]));
+        if ($errors) {
+            return redirect()->back()->withInput()->with('errors', $errors);
+        }
+        if ($img) {
+            $row['image'] = $img;
+        }
+        if ($leaf) {
+            $row['leaflet'] = $leaf;
+        }
+
         $db = db_connect();
         if ($id) {
             // Price change only affects new invoices: invoice_items store their own unit_price.

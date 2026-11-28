@@ -56,4 +56,31 @@
   </div>
 <?php endif; ?>
 
+<h2 style="font-size:18px;font-weight:700;margin:28px 0 14px">Our team</h2>
+<div class="hb-team-grid" id="teamGrid"><?= $team_html ?></div>
+<div class="hb-team-end" id="teamSentinel" data-url="<?= site_url('admin/team') ?>" data-more="<?= $team_more ? 1 : 0 ?>">
+  <?= $team_more ? '<span class="hb-spin"></span> Loading more…' : 'That is the whole team.' ?>
+</div>
+<script>
+(function () {
+  var grid = document.getElementById('teamGrid'), end = document.getElementById('teamSentinel');
+  var page = 1, busy = false, more = end.dataset.more === '1';
+  function load() {
+    if (busy || !more) return;
+    busy = true; page++;
+    fetch(end.dataset.url + '?page=' + page, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }, credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        grid.insertAdjacentHTML('beforeend', j.html);
+        more = j.more;
+        if (!more) { end.textContent = 'That is the whole team.'; io.disconnect(); }
+        busy = false;
+      })
+      .catch(function () { page--; busy = false; });
+  }
+  var io = new IntersectionObserver(function (e) { if (e[0].isIntersecting) load(); }, { rootMargin: '200px' });
+  if (more) io.observe(end);
+})();
+</script>
+
 <?= $this->endSection() ?>

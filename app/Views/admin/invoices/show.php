@@ -43,7 +43,7 @@ $canApprove = ($me['role'] === 'super_admin' || ($me['role'] === 'manager' && $i
     <div class="hb-card" style="margin-bottom:16px">
       <h2 style="font-size:16px;font-weight:700;margin:0 0 12px">Decision</h2>
       <div class="hb-actions" style="margin-bottom:12px">
-        <?php if ($canEdit): ?><form method="post" action="<?= site_url("admin/invoices/{$inv['id']}/verify") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-primary">Verify</button></form><?php endif; ?>
+        <?php if ($canEdit): ?><form method="post" data-confirm="Mark this invoice as verified?" action="<?= site_url("admin/invoices/{$inv['id']}/verify") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-primary">Verify</button></form><?php endif; ?>
         <?php if ($canApprove): ?><form method="post" data-confirm="Approve this invoice? Its amount will count in sales and targets." action="<?= site_url("admin/invoices/{$inv['id']}/approve") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-primary">Approve</button></form><?php endif; ?>
       </div>
       <form method="post" onsubmit="this.action=this.dataset.base+this.querySelector('select').value" data-base="<?= site_url("admin/invoices/{$inv['id']}/") ?>"><?= csrf_field() ?>

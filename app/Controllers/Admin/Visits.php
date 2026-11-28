@@ -71,6 +71,9 @@ class Visits extends BaseController
         ]);
     }
 
+    /** Statuses that still count as "already planned" when checking for duplicates. */
+    private const LIVE = ['pending_approval', 'planned', 'checked_in', 'completed'];
+
     public function save()
     {
         $me = current_user();
@@ -84,22 +87,28 @@ class Visits extends BaseController
             'end_date'    => 'permit_empty|valid_date[Y-m-d]',
         ];
         if (! $this->validateData($p, $rules)) {
-            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+            return redirect()->back()->withInput()->with('errors', array_values($this->validator->getErrors()));
         }
 
         $assignee = (int) $p['assigned_to'];
-        if (! in_array($assignee, array_map('intval', array_column($this->assignees(), 'id')), true)) {
+        if (! in_array($assignee, $this->visibleUserIds(), true)) {
             return redirect()->back()->withInput()->with('error', 'You cannot plan visits for that user.');
         }
-        $type    = $p['target_type'];
-        $partyId = (int) ($p[$type === 'doctor' ? 'doctor_id' : 'chemist_id'] ?? 0);
-        $table   = $type === 'doctor' ? 'doctors' : 'chemists';
-        if (! $db->table($table)->where('id', $partyId)->where('status', 'active')->countAllResults()) {
-            return redirect()->back()->withInput()->with('error', 'Select an active ' . $type . '. Pending or rejected records cannot be planned.');
+
+        // One or many doctors / chemists in a single plan.
+        $type     = $p['target_type'];
+        $table    = $type === 'doctor' ? 'doctors' : 'chemists';
+        $partyIds = array_values(array_unique(array_filter(array_map('intval', (array) ($p[$type === 'doctor' ? 'doctor_ids' : 'chemist_ids'] ?? [])))));
+        if (! $partyIds) {
+            return redirect()->back()->withInput()->with('error', 'Select at least one ' . $type . ' to visit.');
+        }
+        $valid = array_map('intval', array_column($db->table($table)->select('id')->whereIn('id', $partyIds)->where('status', 'active')->get()->getResultArray(), 'id'));
+        if (count($valid) !== count($partyIds)) {
+            return redirect()->back()->withInput()->with('error', 'Only active ' . $type . 's can be planned. Pending or rejected records were selected.');
         }
 
         // Manager self plans need Super Admin approval before they become active.
-        $selfPlan = $me['role'] === 'manager' && $assignee === $me['id'];
+        $selfPlan = $me['role'] === 'manager' && $assignee === (int) $me['id'];
         $status   = $selfPlan ? 'pending_approval' : 'planned';
 
         // Build date list (single date, or repeat on weekdays until end date)
@@ -115,23 +124,194 @@ class Visits extends BaseController
                 }
             }
         }
+        if (! $dates) {
+            return redirect()->back()->withInput()->with('error', 'No dates matched the selected repeat days.');
+        }
+        if (count($dates) * count($valid) > 500) {
+            return redirect()->back()->withInput()->with('error', 'That would create more than 500 visits at once. Shorten the date range or pick fewer ' . $type . 's.');
+        }
 
+        $col  = $type === 'doctor' ? 'doctor_id' : 'chemist_id';
         $now  = date('Y-m-d H:i:s');
         $rows = [];
-        foreach ($dates as $d) {
-            $rows[] = [
-                'assigned_to' => $assignee, 'created_by' => $me['id'], 'is_self_plan' => $selfPlan ? 1 : 0,
-                'target_type' => $type, 'doctor_id' => $type === 'doctor' ? $partyId : null, 'chemist_id' => $type === 'chemist' ? $partyId : null,
-                'visit_date' => $d, 'window_start' => ($p['window_start'] ?? '') ?: null, 'window_end' => ($p['window_end'] ?? '') ?: null,
-                'status' => $status, 'exception_status' => 'none', 'created_at' => $now, 'updated_at' => $now,
-            ];
+        foreach ($valid as $partyId) {
+            foreach ($dates as $d) {
+                $rows[] = [
+                    'assigned_to' => $assignee, 'created_by' => $me['id'], 'is_self_plan' => $selfPlan ? 1 : 0,
+                    'target_type' => $type, 'doctor_id' => $type === 'doctor' ? $partyId : null, 'chemist_id' => $type === 'chemist' ? $partyId : null,
+                    'visit_date' => $d, 'window_start' => ($p['window_start'] ?? '') ?: null, 'window_end' => ($p['window_end'] ?? '') ?: null,
+                    'status' => $status, 'exception_status' => 'none', 'created_at' => $now, 'updated_at' => $now,
+                ];
+            }
         }
+        [$rows, $skipped] = $this->withoutDuplicates($rows, $col);
         if (! $rows) {
-            return redirect()->back()->withInput()->with('error', 'No dates matched the selected repeat days.');
+            return redirect()->back()->withInput()->with('error', 'Nothing new to plan: all of those visits already exist.');
         }
         $db->table('visits')->insertBatch($rows);
 
-        return redirect()->to('/admin/visits')->with('success', count($rows) . ' visit(s) created' . ($selfPlan ? ' and sent to Super Admin for approval.' : '.'));
+        $msg = count($rows) . ' visit(s) planned' . ($selfPlan ? ' and sent to Super Admin for approval' : '') . '.';
+        if ($skipped) {
+            $msg .= ' ' . $skipped . ' skipped because they were already planned.';
+        }
+
+        return redirect()->to('/admin/visits')->with('success', $msg);
+    }
+
+    /** Drop rows that already exist for the same user + party + date. Returns [rows, skippedCount]. */
+    private function withoutDuplicates(array $rows, string $col): array
+    {
+        if (! $rows) {
+            return [[], 0];
+        }
+        $seen     = [];
+        $keep     = [];
+        $existing = db_connect()->table('visits')->select("assigned_to, visit_date, $col AS pid")
+            ->whereIn('assigned_to', array_unique(array_column($rows, 'assigned_to')))
+            ->whereIn('visit_date', array_unique(array_column($rows, 'visit_date')))
+            ->whereIn('status', self::LIVE)->where("$col IS NOT NULL", null, false)
+            ->get()->getResultArray();
+        foreach ($existing as $e) {
+            $seen[$e['assigned_to'] . '|' . $e['visit_date'] . '|' . $e['pid']] = true;
+        }
+        foreach ($rows as $r) {
+            $k = $r['assigned_to'] . '|' . $r['visit_date'] . '|' . $r[$col];
+            if (isset($seen[$k])) {
+                continue;
+            }
+            $seen[$k] = true;
+            $keep[]   = $r;
+        }
+
+        return [$keep, count($rows) - count($keep)];
+    }
+
+    /** Visits of $userId between two dates that can be copied (not cancelled / rejected). */
+    private function copySource(int $userId, string $from, string $to): array
+    {
+        return db_connect()->table('visits v')
+            ->select('v.*, d.name AS doctor_name, c.shop_name AS chemist_name')
+            ->join('doctors d', 'd.id = v.doctor_id', 'left')->join('chemists c', 'c.id = v.chemist_id', 'left')
+            ->where('v.assigned_to', $userId)->where('v.visit_date >=', $from)->where('v.visit_date <=', $to)
+            ->whereNotIn('v.status', ['cancelled', 'rejected'])
+            ->orderBy('v.visit_date')->orderBy('v.window_start')->get()->getResultArray();
+    }
+
+    private function visibleUserIds(): array
+    {
+        return array_map('intval', array_column($this->assignees(), 'id'));
+    }
+
+    public function copyForm()
+    {
+        return view('admin/visits/copy', ['title' => 'Copy visit plan', 'users' => $this->assignees(), 'me' => current_user()]);
+    }
+
+    /** Live preview for the copy screen. */
+    public function copyPreview()
+    {
+        $g    = $this->request->getGet();
+        $from = (int) ($g['from_user'] ?? 0);
+        $a    = (string) ($g['from'] ?? '');
+        $b    = (string) ($g['to'] ?? '');
+        $ok   = static fn ($d) => (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $d);
+        if (! in_array($from, $this->visibleUserIds(), true) || ! $ok($a) || ! $ok($b) || $b < $a) {
+            return $this->response->setJSON(['count' => 0, 'items' => [], 'first' => null]);
+        }
+        $rows = $this->copySource($from, $a, $b);
+
+        return $this->response->setJSON([
+            'count' => count($rows),
+            'first' => $rows[0]['visit_date'] ?? null,
+            'items' => array_map(static fn ($r) => [
+                'date' => date('D d M', strtotime($r['visit_date'])),
+                'name' => $r['doctor_name'] ?? $r['chemist_name'] ?? '-',
+                'type' => $r['target_type'],
+            ], array_slice($rows, 0, 40)),
+        ]);
+    }
+
+    public function copySave()
+    {
+        $me      = current_user();
+        $db      = db_connect();
+        $p       = $this->request->getPost();
+        $visible = $this->visibleUserIds();
+
+        $from    = (int) ($p['from_user'] ?? 0);
+        $a       = (string) ($p['from'] ?? '');
+        $b       = (string) ($p['to'] ?? '');
+        $targets = array_values(array_unique(array_filter(array_map('intval', (array) ($p['to_users'] ?? [])))));
+        $targets = array_values(array_diff($targets, [$from]));
+        $isDate  = static fn ($d) => (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $d);
+
+        if (! in_array($from, $visible, true)) {
+            return redirect()->back()->withInput()->with('error', 'Choose the user whose plan you want to copy.');
+        }
+        if (! $isDate($a) || ! $isDate($b) || $b < $a) {
+            return redirect()->back()->withInput()->with('error', 'Choose a valid date range to copy.');
+        }
+        if (! $targets || array_diff($targets, $visible)) {
+            return redirect()->back()->withInput()->with('error', 'Select at least one user to copy the plan to.');
+        }
+        $src = $this->copySource($from, $a, $b);
+        if (! $src) {
+            return redirect()->back()->withInput()->with('error', 'That user has no visits in the chosen dates.');
+        }
+
+        // Optional shift: move the whole plan so that its first day lands on a new start date.
+        $shift = 0;
+        if (($p['mode'] ?? 'same') === 'shift' && $isDate((string) ($p['new_start'] ?? ''))) {
+            $shift = (int) round((strtotime($p['new_start']) - strtotime($src[0]['visit_date'])) / 86400);
+        }
+
+        $today = date('Y-m-d');
+        $now   = date('Y-m-d H:i:s');
+        $made  = 0;
+        $skip  = 0;
+        $past  = 0;
+        foreach ($targets as $uid) {
+            $selfPlan = $me['role'] === 'manager' && $uid === (int) $me['id'];
+            foreach (['doctor_id', 'chemist_id'] as $col) {
+                $rows = [];
+                foreach ($src as $v) {
+                    if ($v[$col] === null) {
+                        continue;
+                    }
+                    $d = $shift ? date('Y-m-d', strtotime($v['visit_date'] . ' ' . ($shift >= 0 ? '+' : '-') . abs($shift) . ' days')) : $v['visit_date'];
+                    if ($d < $today) {
+                        $past++;
+                        continue;
+                    }
+                    $rows[] = [
+                        'assigned_to' => $uid, 'created_by' => $me['id'], 'is_self_plan' => $selfPlan ? 1 : 0,
+                        'target_type' => $v['target_type'], 'doctor_id' => $v['doctor_id'], 'chemist_id' => $v['chemist_id'],
+                        'visit_date' => $d, 'window_start' => $v['window_start'], 'window_end' => $v['window_end'],
+                        'status' => $selfPlan ? 'pending_approval' : 'planned', 'exception_status' => 'none', 'created_at' => $now, 'updated_at' => $now,
+                    ];
+                }
+                [$rows, $dup] = $this->withoutDuplicates($rows, $col);
+                $skip += $dup;
+                if ($rows) {
+                    $db->table('visits')->insertBatch($rows);
+                    $made += count($rows);
+                }
+            }
+        }
+        audit('visit', $from, 'plan_copied', count($targets) . ' user(s), ' . $made . ' visit(s)');
+
+        if (! $made) {
+            return redirect()->back()->withInput()->with('error', 'Nothing was copied.' . ($past ? " $past visit(s) fall on past dates." : '') . ($skip ? " $skip already exist for those users." : ''));
+        }
+        $msg = $made . ' visit(s) copied to ' . count($targets) . ' user(s).';
+        if ($skip) {
+            $msg .= " $skip skipped (already planned).";
+        }
+        if ($past) {
+            $msg .= " $past skipped (past dates).";
+        }
+
+        return redirect()->to('/admin/visits')->with('success', $msg);
     }
 
     public function decide(int $id, string $action)

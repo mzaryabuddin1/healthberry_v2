@@ -32,7 +32,7 @@ class Dashboard extends BaseController
                 ->join('doctors d', 'd.id = i.doctor_id', 'left')
                 ->join('chemists c', 'c.id = i.chemist_id', 'left')
                 ->where('i.status', 'submitted')->orderBy('i.id', 'ASC')->limit(10)->get()->getResultArray();
-            return view('admin/dashboard', $data);
+            return view('admin/dashboard', $this->withTeam($data));
         }
 
         $data['stats'] = [
@@ -68,6 +68,42 @@ class Dashboard extends BaseController
         }
         $data['targets'] = $targets;
 
-        return view('admin/dashboard', $data);
+        return view('admin/dashboard', $this->withTeam($data));
+    }
+
+    private const TEAM_PAGE = 12;
+
+    /** Team members visible to this user, one page at a time (infinite scroll on the dashboard). */
+    private function teamPage(int $page): array
+    {
+        $ids = Hb::scopeUserIds(current_user());
+        $q   = db_connect()->table('users')->select('id, name, role, mobile, is_active');
+        if ($ids !== null) {
+            $q->whereIn('id', $ids);
+        }
+        $rows = $q->orderBy('is_active', 'DESC')->orderBy('name', 'ASC')
+            ->limit(self::TEAM_PAGE + 1, max(0, $page - 1) * self::TEAM_PAGE)->get()->getResultArray();
+        $more = count($rows) > self::TEAM_PAGE;
+
+        return [array_slice($rows, 0, self::TEAM_PAGE), $more];
+    }
+
+    private function withTeam(array $data): array
+    {
+        [$members, $more] = $this->teamPage(1);
+        $data['team_html'] = view('partials/team_cards', ['members' => $members]);
+        $data['team_more'] = $more;
+
+        return $data;
+    }
+
+    public function team()
+    {
+        [$members, $more] = $this->teamPage(max(1, (int) $this->request->getGet('page')));
+
+        return $this->response->setJSON([
+            'html' => view('partials/team_cards', ['members' => $members]),
+            'more' => $more,
+        ]);
     }
 }
