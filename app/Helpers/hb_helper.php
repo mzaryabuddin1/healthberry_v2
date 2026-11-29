@@ -11,8 +11,8 @@ if (! function_exists('home_for_role')) {
     function home_for_role(?string $role): string
     {
         return match ($role) {
-            'field_user' => '/field',
-            'super_admin', 'manager', 'sales_user' => '/admin',
+            'field_user', 'manager' => '/field',
+            'super_admin', 'sales_user' => '/admin',
             default => '/login',
         };
     }
@@ -98,6 +98,18 @@ if (! function_exists('setting_val')) {
             }
         }
         return $cache[$key] ?? $default;
+    }
+}
+
+if (! function_exists('city_options')) {
+    /** [province => [city names]] for the city dropdown. */
+    function city_options(): array
+    {
+        $out = [];
+        foreach (db_connect()->table('cities')->orderBy('province')->orderBy('name')->get()->getResultArray() as $c) {
+            $out[$c['province'] ?: 'Other'][] = $c['name'];
+        }
+        return $out;
     }
 }
 

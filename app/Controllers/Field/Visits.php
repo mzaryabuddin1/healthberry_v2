@@ -32,7 +32,7 @@ class Visits extends BaseController
             ->where('v.assigned_to', $me['id'])->where('v.visit_date >=', $from)->where('v.visit_date <=', $to)
             ->orderBy('v.visit_date')->orderBy('v.window_start')->get()->getResultArray();
 
-        return view('field/visits', ['title' => 'My visits', 'rows' => $rows, 'tab' => $tab]);
+        return view('field/visits', ['title' => 'My visits', 'rows' => $rows, 'tab' => $tab, 'hbf' => 'visits']);
     }
 
     public function show(int $id)

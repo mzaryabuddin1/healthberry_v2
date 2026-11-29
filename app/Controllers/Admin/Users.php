@@ -24,7 +24,7 @@ class Users extends BaseController
     public function index()
     {
         $me = $this->me();
-        $q  = db_connect()->table('users u')->select('u.*, m.name AS manager_name')->join('users m', 'm.id = u.manager_id', 'left');
+        $q  = db_connect()->table('users u')->select('u.*, m.name AS manager_name, t.name AS team_name')->join('users m', 'm.id = u.manager_id', 'left')->join('teams t', 't.id = u.team_id', 'left');
         if ($me['role'] === 'manager') {
             $q->where('u.manager_id', $me['id']);
         }
@@ -32,6 +32,20 @@ class Users extends BaseController
             $q->where('u.role', $role);
         }
         return view('admin/users/index', ['title' => 'Users', 'users' => $q->orderBy('u.role')->orderBy('u.name')->get()->getResultArray()]);
+    }
+
+    /** Progress dashboard of one user (attendance, calls, visits, sales). Visible to Super Admin, and to a manager for their own team. */
+    public function dashboard(int $id)
+    {
+        $me  = $this->me();
+        $u   = db_connect()->table('users u')->select('u.*, t.name AS team_name, mg.name AS manager_name')->join('teams t', 't.id = u.team_id', 'left')->join('users mg', 'mg.id = u.manager_id', 'left')->where('u.id', $id)->get()->getRowArray();
+        $ids = \App\Libraries\Hb::scopeUserIds($me);
+        if (! $u || ($ids !== null && ! in_array($id, $ids, true))) {
+            return redirect()->to('/admin')->with('error', 'User not found.');
+        }
+        $m = \App\Libraries\UserStats::month($this->request->getGet('month'));
+
+        return view('admin/users/dashboard', ['title' => $u['name'], 'u' => $u, 'm' => $m, 's' => \App\Libraries\UserStats::summary($id, $m['from'], $m['to'])]);
     }
 
     public function form(?int $id = null)

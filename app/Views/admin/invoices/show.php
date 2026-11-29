@@ -2,7 +2,7 @@
 <?= $this->section('content') ?>
 <?php
 $st = $inv['status'];
-$canEdit    = $me['role'] === 'sales_user' && $st === 'submitted';
+$canVerify  = $me['role'] === 'sales_user' && $st === 'submitted';
 $canApprove = ($me['role'] === 'super_admin' || ($me['role'] === 'manager' && $inv['owner_role'] !== 'manager')) && $st === 'verified';
 ?>
 <div class="hb-grid hb-grid-2" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr));align-items:start">
@@ -23,7 +23,7 @@ $canApprove = ($me['role'] === 'super_admin' || ($me['role'] === 'manager' && $i
         <?php endforeach; ?>
       </tbody></table>
       <div class="hb-actions" style="margin-top:10px"><button type="button" class="hb-btn hb-btn-outline hb-btn-sm" onclick="addRow()">+ Add item</button></div>
-      <div class="hb-field" style="margin-top:12px"><label>Edit note (saved in history)</label><input class="hb-input" name="reason" placeholder="e.g. corrected quantity"></div>
+      <div class="hb-field" style="margin-top:12px"><label>Edit note (saved in history)<?= $me['role'] === 'sales_user' ? '' : ' <span class="req">*</span>' ?></label><input class="hb-input" name="reason" placeholder="e.g. corrected quantity" <?= $me['role'] === 'sales_user' ? '' : 'required' ?>></div>
       <button class="hb-btn hb-btn-primary">Save changes &amp; recalculate</button>
     </form>
     <template id="rowTpl"><tr><td><select class="hb-select" name="product_id[]"><?php foreach ($products as $p): ?><option value="<?= $p['id'] ?>"><?= esc($p['name']) ?></option><?php endforeach; ?></select></td>
@@ -39,11 +39,11 @@ $canApprove = ($me['role'] === 'super_admin' || ($me['role'] === 'manager' && $i
   </div>
 
   <div>
-    <?php if ($canEdit || $canApprove): ?>
+    <?php if ($canVerify || $canApprove): ?>
     <div class="hb-card" style="margin-bottom:16px">
       <h2 style="font-size:16px;font-weight:700;margin:0 0 12px">Decision</h2>
       <div class="hb-actions" style="margin-bottom:12px">
-        <?php if ($canEdit): ?><form method="post" data-confirm="Mark this invoice as verified?" action="<?= site_url("admin/invoices/{$inv['id']}/verify") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-primary">Verify</button></form><?php endif; ?>
+        <?php if ($canVerify): ?><form method="post" data-confirm="Mark this invoice as verified?" action="<?= site_url("admin/invoices/{$inv['id']}/verify") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-primary">Verify</button></form><?php endif; ?>
         <?php if ($canApprove): ?><form method="post" data-confirm="Approve this invoice? Its amount will count in sales and targets." action="<?= site_url("admin/invoices/{$inv['id']}/approve") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-primary">Approve</button></form><?php endif; ?>
       </div>
       <form method="post" onsubmit="this.action=this.dataset.base+this.querySelector('select').value" data-base="<?= site_url("admin/invoices/{$inv['id']}/") ?>"><?= csrf_field() ?>
@@ -62,7 +62,12 @@ $canApprove = ($me['role'] === 'super_admin' || ($me['role'] === 'manager' && $i
           <span class="hb-sub"> · <?= esc(date('d M H:i', strtotime($h['created_at']))) ?></span>
           <?php if ($h['reason']): ?><div class="hb-sub">Reason: <?= esc($h['reason']) ?></div><?php endif; ?>
           <?php if ($h['action'] === 'items_edited'): $o = json_decode($h['old_data'], true); $n = json_decode($h['new_data'], true); ?>
-            <div class="hb-sub">Total <?= money($o['total'] ?? 0) ?> &rarr; <?= money($n['total'] ?? 0) ?></div><?php endif; ?>
+            <div class="hb-sub">Total <?= money($o['total'] ?? 0) ?> &rarr; <b><?= money($n['total'] ?? 0) ?></b></div>
+            <div class="hb-diff">
+              <div><span>Before</span><?php foreach (($o['items'] ?? []) as $i): ?><div><?= esc($i['product_name'] ?? '#' . $i['product_id']) ?> &times; <?= (int) $i['qty'] ?> @ <?= money($i['unit_price']) ?></div><?php endforeach; ?></div>
+              <div><span>After</span><?php foreach (($n['items'] ?? []) as $i): ?><div><?= esc($i['product_name'] ?? '#' . $i['product_id']) ?> &times; <?= (int) $i['qty'] ?> @ <?= money($i['unit_price']) ?></div><?php endforeach; ?></div>
+            </div>
+          <?php endif; ?>
         </div>
       <?php endforeach; ?>
       <?php if (! $history): ?><div class="hb-empty">No history yet.</div><?php endif; ?>

@@ -23,6 +23,8 @@
   </div>
 <?php endforeach; ?>
 
+<a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/progress') ?>"><?= icon('target', 18) ?> My progress</a>
+<a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/attendance') ?>"><?= icon('clock', 18) ?> Attendance</a>
 <a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/catalogue') ?>"><?= icon('pill', 18) ?> Product catalogue</a>
 <a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/gifts') ?>"><?= icon('gift', 18) ?> My gifts</a>
 <?php if ($me['role'] === 'manager'): ?><a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('admin') ?>">Open back office</a><?php endif; ?>

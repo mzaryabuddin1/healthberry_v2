@@ -21,9 +21,20 @@
 
   var marker = null;
 
+  // Optional radius ring (data-radius="#selector"): shows the allowed area around the pin.
+  var radIn = el.dataset.radius ? document.querySelector(el.dataset.radius) : null, ring = null;
+  function drawRing(latlng) {
+    if (!radIn) return;
+    var r = parseFloat(radIn.value);
+    if (ring) { map.removeLayer(ring); ring = null; }
+    if (latlng && r > 0) ring = L.circle(latlng, { radius: r, weight: 2, color: '#21aa5b', fillColor: '#21aa5b', fillOpacity: .12, interactive: false }).addTo(map);
+  }
+  if (radIn) radIn.addEventListener('input', function () { if (marker) drawRing(marker.getLatLng()); });
+
   function write(latlng) {
     latIn.value = latlng.lat.toFixed(7);
     lngIn.value = latlng.lng.toFixed(7);
+    drawRing(latlng);
   }
 
   function place(latlng, zoom) {
@@ -108,7 +119,7 @@
   new LocateControl().addTo(map);
 
   // Add form, or an edit with no saved location: drop the pin on the user's current position straight away.
-  if (!hasPin) locate();
+  if (!hasPin && !el.hasAttribute('data-nolocate')) locate();
 
   // Search a place (OpenStreetMap Nominatim, only when the user presses Search)
   function search() {

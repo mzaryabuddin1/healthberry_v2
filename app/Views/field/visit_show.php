@@ -19,7 +19,10 @@ $showExc = session()->getFlashdata('show_exception') || $v['exception_status'] =
   <?php if ($v['exception_status'] === 'pending'): ?><div class="hbf-flash" style="background:#fdf0d2;color:#8a5a00;margin-top:10px">Exception awaiting review: <?= esc($v['exception_reason']) ?></div><?php endif; ?>
 </div>
 
-<?php if ($v['status'] === 'planned' && $v['exception_status'] !== 'pending' && $v['visit_date'] === date('Y-m-d')): ?>
+<?php if ($v['status'] === 'planned' && $v['visit_date'] === date('Y-m-d')): ?>
+<a class="hbf-btn" href="<?= site_url('field/visits#v' . $v['id']) ?>"><?= icon('camera', 18) ?> Mark visited (works offline)</a>
+<?php endif; ?>
+<?php if (false): ?>
 <form class="hbf-card" method="post" enctype="multipart/form-data" action="<?= site_url("field/visits/{$v['id']}/checkin") ?>" id="ciForm">
   <?= csrf_field() ?>
   <h3 style="margin-bottom:10px"><?= icon('map-pin', 18) ?> Clinic check-in</h3>

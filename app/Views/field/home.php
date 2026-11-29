@@ -9,6 +9,8 @@
   <div class="progress"><span style="width:<?= $pct ?>%"></span></div>
 </div>
 
+<div id="hbfRoot"></div>
+
 <div class="hbf-card hbf-install" data-install style="align-items:center;gap:10px">
   <div style="flex:1"><b>Install Healthberry Track</b><div class="hbf-muted">Add to your home screen for quick access.</div></div>
   <button class="hbf-btn sm" data-install-btn><?= icon('download', 16) ?> Install</button>

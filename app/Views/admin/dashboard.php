@@ -56,6 +56,41 @@
   </div>
 <?php endif; ?>
 
+<?php if ($role !== 'sales_user'): ?>
+<div class="hb-chartsec" id="chartSections" data-url="<?= site_url('admin/charts') ?>">
+  <section>
+    <h2 class="hb-sectitle"><span class="dot" style="background:#21aa5b"></span> Sales</h2>
+    <div class="hb-pgrid three">
+      <div class="hb-card"><h3 class="hb-ptitle">Sales by month <small>(PKR)</small></h3><div class="hb-chartbox"><canvas id="cSalesMonth"></canvas></div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Top sellers this month</h3><div class="hb-chartbox"><canvas id="cSalesTop"></canvas></div><div class="hb-chartnote" data-empty="cSalesTop">No approved sales yet this month.</div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Invoice pipeline <small>(this month)</small></h3><div class="hb-chartbox"><canvas id="cPipe"></canvas></div><div class="hb-chartnote" data-empty="cPipe">No invoices yet this month.</div></div>
+    </div>
+  </section>
+  <section>
+    <h2 class="hb-sectitle"><span class="dot" style="background:#3b82f6"></span> Field activity</h2>
+    <div class="hb-pgrid two-one">
+      <div class="hb-card"><h3 class="hb-ptitle">Valid doctor calls <small>(last 14 days)</small></h3><div class="hb-chartbox"><canvas id="cCalls"></canvas></div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Visit outcomes <small>(this month)</small></h3><div class="hb-chartbox"><canvas id="cVisits"></canvas></div><div class="hb-chartnote" data-empty="cVisits">No visits this month.</div></div>
+    </div>
+  </section>
+  <section>
+    <h2 class="hb-sectitle"><span class="dot" style="background:#f59e0b"></span> Attendance</h2>
+    <div class="hb-pgrid two-one">
+      <div class="hb-card"><h3 class="hb-ptitle">Attendance rate <small>(% present, working days)</small></h3><div class="hb-chartbox"><canvas id="cAtt"></canvas></div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Today by team</h3><div class="hb-chartbox"><canvas id="cTeams"></canvas></div><div class="hb-chartnote" data-empty="cTeams">No field users yet.</div></div>
+    </div>
+  </section>
+  <section>
+    <h2 class="hb-sectitle"><span class="dot" style="background:#8b5cf6"></span> Doctors &amp; gifts</h2>
+    <div class="hb-pgrid three">
+      <div class="hb-card"><h3 class="hb-ptitle">Doctors added <small>(per month)</small></h3><div class="hb-chartbox"><canvas id="cDocs"></canvas></div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Doctors by city <small>(active)</small></h3><div class="hb-chartbox"><canvas id="cCities"></canvas></div><div class="hb-chartnote" data-empty="cCities">Cities appear once doctors are added with a city.</div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Gifts given <small>(last 90 days)</small></h3><div class="hb-chartbox"><canvas id="cGifts"></canvas></div><div class="hb-chartnote" data-empty="cGifts">No gifts handed over yet.</div></div>
+    </div>
+  </section>
+</div>
+<?php endif; ?>
+
 <h2 style="font-size:18px;font-weight:700;margin:28px 0 14px">Our team</h2>
 <div class="hb-team-grid" id="teamGrid"><?= $team_html ?></div>
 <div class="hb-team-end" id="teamSentinel" data-url="<?= site_url('admin/team') ?>" data-more="<?= $team_more ? 1 : 0 ?>">
@@ -83,4 +118,11 @@
 })();
 </script>
 
+<?= $this->endSection() ?>
+<?= $this->section('scripts') ?>
+<?php if ($role !== 'sales_user'): ?>
+<script src="<?= base_url('assets/vendor/chartjs/chart.umd.min.js') ?>"></script>
+<script src="<?= base_url('assets/js/hb-charts.js') ?>"></script>
+<script src="<?= base_url('assets/js/hb-dash.js') ?>"></script>
+<?php endif; ?>
 <?= $this->endSection() ?>

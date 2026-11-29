@@ -6,6 +6,8 @@ $role = $user['role'];
 $nav = [
     ['admin',            'Dashboard',  'layout-dashboard', ['super_admin', 'manager', 'sales_user']],
     ['admin/users',      'Users',      'users',            ['super_admin', 'manager']],
+    ['admin/teams',      'Teams',      'users',            ['super_admin']],
+    ['admin/attendance', 'Attendance', 'check',            ['super_admin', 'manager']],
     ['admin/doctors',    'Doctors',    'user',      ['super_admin', 'manager']],
     ['admin/chemists',   'Chemists',   'store',            ['super_admin', 'manager']],
     ['admin/products',   'Products',   'package',             ['super_admin', 'manager']],
@@ -14,6 +16,8 @@ $nav = [
     ['admin/targets',    'Targets',    'badge-percent',         ['super_admin', 'manager']],
     ['admin/gifts',      'Gifts',      'gift',             ['super_admin', 'manager']],
     ['admin/reports',    'Reports',    'bar-chart-3',      ['super_admin', 'manager']],
+    ['admin/holidays',   'Holidays',   'calendar',         ['super_admin']],
+    ['admin/settings',   'Settings',   'settings',         ['super_admin']],
 ];
 $path = trim(service('uri')->getPath(), '/');
 $isActive = static function (string $href) use ($path): bool {

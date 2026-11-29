@@ -30,6 +30,25 @@ class Invoices extends BaseController
         return in_array((int) $inv['field_user_id'], Hb::scopeUserIds($me), true) && $inv['status'] !== 'draft';
     }
 
+    /** Who may change the items of an invoice (every change is logged with before/after values). */
+    private function canEditItems(array $inv): bool
+    {
+        $me = current_user();
+        $st = $inv['status'];
+        if ($me['role'] === 'sales_user') {
+            return $st === 'submitted';
+        }
+        if (! in_array($st, ['submitted', 'verified'], true)) {
+            return false;
+        }
+        if ($me['role'] === 'super_admin') {
+            return true;
+        }
+
+        // A manager edits the sales of their team, not their own
+        return $me['role'] === 'manager' && $inv['owner_role'] !== 'manager' && $this->visible($inv);
+    }
+
     public function index()
     {
         $me = current_user();
@@ -59,7 +78,7 @@ class Invoices extends BaseController
         $db = db_connect();
         return view('admin/invoices/show', [
             'title'    => 'Invoice ' . ($inv['invoice_no'] ?: '#' . $inv['id']),
-            'inv'      => $inv, 'items' => Hb::invoiceItems($id), 'me' => current_user(),
+            'inv'      => $inv, 'items' => Hb::invoiceItems($id), 'me' => current_user(), 'canEdit' => $this->canEditItems($inv),
             'products' => $db->table('products')->where('is_active', 1)->orderBy('name')->get()->getResultArray(),
             'history'  => $db->table('invoice_history h')->select('h.*, u.name AS actor')->join('users u', 'u.id = h.actor_id', 'left')->where('h.invoice_id', $id)->orderBy('h.id', 'DESC')->get()->getResultArray(),
         ]);
@@ -68,12 +87,15 @@ class Invoices extends BaseController
     public function updateItems(int $id)
     {
         $me  = current_user();
-        $inv = db_connect()->table('invoices')->where('id', $id)->get()->getRowArray();
-        if (! $inv || $me['role'] !== 'sales_user' || $inv['status'] !== 'submitted') {
-            return redirect()->back()->with('error', 'Only Sales User can edit submitted invoices.');
+        $inv = $this->base()->where('i.id', $id)->get()->getRowArray();
+        if (! $inv || ! $this->canEditItems($inv)) {
+            return redirect()->back()->with('error', 'You cannot edit this invoice at its current stage.');
+        }
+        $p = $this->request->getPost();
+        if ($me['role'] !== 'sales_user' && trim((string) ($p['reason'] ?? '')) === '') {
+            return redirect()->back()->with('error', 'Please write a short note explaining the change. It is saved in the history.');
         }
         $old = ['items' => Hb::invoiceItems($id), 'total' => $inv['total']];
-        $p   = $this->request->getPost();
         [$items, $total] = Hb::saveItems($id, (array) ($p['product_id'] ?? []), (array) ($p['qty'] ?? []), (array) ($p['price'] ?? []));
         if (! $items) {
             // Restore on empty edit
@@ -81,7 +103,9 @@ class Invoices extends BaseController
             return redirect()->back()->with('error', 'An invoice needs at least one item.');
         }
         Hb::logInvoice($id, 'items_edited', $old, ['items' => Hb::invoiceItems($id), 'total' => $total], trim((string) ($p['reason'] ?? '')) ?: null);
-        return redirect()->back()->with('success', 'Items updated. Total recalculated and old values saved in history.');
+        audit('invoice', $id, 'items_edited', 'by ' . role_label($me['role']));
+
+        return redirect()->back()->with('success', 'Items updated. Total recalculated and the old values are saved in history.');
     }
 
     public function decide(int $id, string $action)

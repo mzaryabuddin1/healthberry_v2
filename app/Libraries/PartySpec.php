@@ -7,7 +7,7 @@ namespace App\Libraries;
  * the field-app form, validation and persistence.
  *
  * Field: [name, label, type, required, options]
- * Types: text, tel, email, number, textarea, days, time, datalist
+ * Types: text, tel, email, number, textarea, days, time, datalist, pills (tag input), city (cities dropdown)
  */
 class PartySpec
 {
@@ -25,15 +25,15 @@ class PartySpec
             return [
                 ['name', 'Doctor name', 'text', true],
                 ['specialty', 'Primary speciality', 'datalist', true, self::SPECIALITIES],
-                ['other_specialities', 'Other specialities (comma separated)', 'text', false],
+                ['other_specialities', 'Other specialities', 'pills', false, self::SPECIALITIES],
                 ['qualification', 'Qualification (e.g. MBBS, FCPS)', 'text', false],
                 ['experience_years', 'Experience (years)', 'number', false],
                 ['contact', 'Contact / mobile', 'tel', true],
                 ['email', 'Email', 'email', false],
                 ['clinic_name', 'Clinic / hospital name', 'text', true],
-                ['city', 'City', 'text', false],
+                ['city', 'City', 'city', false],
                 ['area', 'Area', 'text', true],
-                ['address', 'Full address', 'textarea', true],
+                ['address', 'Full address (optional)', 'textarea', false],
                 ['clinic_days', 'Clinic days', 'days', false],
                 ['morning_from', 'Morning timing - from', 'time', false],
                 ['morning_to', 'Morning timing - to', 'time', false],
@@ -48,9 +48,9 @@ class PartySpec
             ['contact', 'Contact / mobile', 'tel', true],
             ['phone', 'Shop phone', 'tel', false],
             ['email', 'Email', 'email', false],
-            ['city', 'City', 'text', false],
+            ['city', 'City', 'city', false],
             ['area', 'Area', 'text', true],
-            ['address', 'Full address', 'textarea', true],
+            ['address', 'Full address (optional)', 'textarea', false],
             ['open_days', 'Open days', 'days', false],
             ['open_from', 'Opens at', 'time', false],
             ['open_to', 'Closes at', 'time', false],
@@ -80,7 +80,7 @@ class PartySpec
             if ($f[2] === 'number') {
                 $r[] = 'is_natural|less_than[80]';
             }
-            if ($f[2] === 'text' || $f[2] === 'tel') {
+            if ($f[2] === 'text' || $f[2] === 'tel' || $f[2] === 'city') {
                 $r[] = 'max_length[191]';
             }
             $rules[$f[0]] = implode('|', $r);
@@ -111,9 +111,44 @@ class PartySpec
             if (is_array($v)) {
                 $v = implode(',', array_intersect($v, self::DAYS));
             }
+            if ($n === 'other_specialities' && is_string($v)) {
+                $v = self::cleanTags($v);
+            }
             $v = is_string($v) ? trim($v) : $v;
             $row[$n] = ($v === '' || $v === null) ? null : $v;
         }
         return $row;
+    }
+
+    /** "a, b ,A" => "a,b" (trimmed, de-duplicated, max 255 chars). */
+    public static function cleanTags(string $csv): string
+    {
+        $seen = [];
+        foreach (explode(',', $csv) as $t) {
+            $t = trim((string) preg_replace('/\s+/', ' ', $t));
+            if ($t !== '' && ! isset($seen[mb_strtolower($t)])) {
+                $seen[mb_strtolower($t)] = $t;
+            }
+        }
+        return mb_substr(implode(',', $seen), 0, 255);
+    }
+
+    /** Product ids posted from the doctor form (existing products only). */
+    public static function productIds(array $post): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($post['product_ids'] ?? [])))));
+        if (! $ids) {
+            return [];
+        }
+        return array_map('intval', array_column(db_connect()->table('products')->select('id')->whereIn('id', $ids)->get()->getResultArray(), 'id'));
+    }
+
+    public static function saveDoctorProducts(int $doctorId, array $productIds): void
+    {
+        $db = db_connect();
+        $db->table('doctor_products')->where('doctor_id', $doctorId)->delete();
+        if ($productIds) {
+            $db->table('doctor_products')->insertBatch(array_map(static fn ($pid) => ['doctor_id' => $doctorId, 'product_id' => $pid], $productIds));
+        }
     }
 }

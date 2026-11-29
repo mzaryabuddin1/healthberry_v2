@@ -90,7 +90,11 @@
     if (!a) return;
     e.preventDefault();
     Modal.fire({ icon: 'question', title: 'Sign out?', showCancelButton: true, confirmButtonText: 'Yes, sign out' })
-      .then(function (r) { if (r.isConfirmed) location.href = a.href; });
+      .then(function (r) {
+        if (!r.isConfirmed) return;
+        if (window.HBF && HBF.logoutGuard) HBF.logoutGuard().then(function (go) { if (go) location.href = a.href; });
+        else location.href = a.href;
+      });
   });
 
   window.HB = { toast: function (icon, title) { Toast.fire({ icon: icon, title: title }); } };

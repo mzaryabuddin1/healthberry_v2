@@ -10,7 +10,10 @@
     </select></div>
     <button class="hb-btn hb-btn-outline">Filter</button>
   </form>
+  <div class="hb-actions">
+  <?php if ($type === 'doctors' && has_role('super_admin')): ?><a class="hb-btn hb-btn-outline" href="<?= site_url('admin/doctors/merge') ?>"><i data-lucide="users" class="h-4 w-4"></i> Merge duplicates</a><?php endif; ?>
   <a class="hb-btn hb-btn-primary" href="<?= site_url('admin/' . $type . '/new') ?>"><i data-lucide="plus" class="h-4 w-4"></i> Add <?= esc($c['label']) ?></a>
+  </div>
 </div>
 
 <div class="hb-card hb-card-flush"><div class="hb-table-wrap">

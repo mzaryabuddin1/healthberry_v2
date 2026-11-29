@@ -155,7 +155,15 @@ class Visits extends BaseController
             $msg .= ' ' . $skipped . ' skipped because they were already planned.';
         }
 
-        return redirect()->to('/admin/visits')->with('success', $msg);
+        return redirect()->to($this->afterPlan())->with('success', $msg);
+    }
+
+    /** The field app (manager) plans through the same code and returns to its own screen. */
+    private function afterPlan(): string
+    {
+        $b = (string) $this->request->getPost('_back');
+
+        return preg_match('#^/field(/[A-Za-z0-9/_-]*)?$#', $b) ? $b : '/admin/visits';
     }
 
     /** Drop rows that already exist for the same user + party + date. Returns [rows, skippedCount]. */

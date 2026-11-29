@@ -23,7 +23,7 @@ class Home extends BaseController
             ->orderBy('v.window_start')->get()->getResultArray();
 
         return view('field/home', [
-            'title'   => 'Hi, ' . explode(' ', $me['name'])[0],
+            'title'   => 'Hi, ' . explode(' ', $me['name'])[0], 'hbf' => 'home',
             'visits'  => $todayVisits,
             'done'    => Hb::dailyDoctorCount($me['id'], $today),
             'goal'    => Hb::dailyTarget(),
@@ -31,6 +31,18 @@ class Home extends BaseController
             'invReturned' => $db->table('invoices')->where('field_user_id', $me['id'])->where('status', 'returned')->countAllResults(),
             'gifts'   => $db->table('gift_requests')->where('field_user_id', $me['id'])->where('status', 'assigned')->countAllResults(),
             'targets' => Hb::targetProgress($me['id'], $me['role']),
+        ]);
+    }
+
+    /** The signed-in user's own progress (attendance, calls, sales). */
+    public function progress()
+    {
+        $me = current_user();
+        $m  = \App\Libraries\UserStats::month($this->request->getGet('month'));
+
+        return view('field/team_member', [
+            'title' => 'My progress', 'back' => 'field/more', 'hbf' => '', 'm' => $m, 's' => \App\Libraries\UserStats::summary($me['id'], $m['from'], $m['to']),
+            'u' => db_connect()->table('users')->where('id', $me['id'])->get()->getRowArray(), 'self' => true,
         ]);
     }
 

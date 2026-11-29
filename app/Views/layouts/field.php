@@ -1,10 +1,11 @@
 <?php
 $path = trim(service('uri')->getPath(), '/');
+$isMgr = has_role('manager');
 $tabs = [
     ['field',          'Home',     'home'],
     ['field/visits',   'Visits',   'calendar'],
-    ['field/doctors',  'Doctors',  'users'],
-    ['field/invoices', 'Invoices', 'receipt'],
+    $isMgr ? ['field/team', 'Team', 'users'] : ['field/doctors', 'Doctors', 'users'],
+    ['field/invoices', 'Sales',    'receipt'],
     ['field/more',     'More',     'user'],
 ];
 $on = static fn (string $h) => $h === 'field' ? $path === 'field' : str_starts_with($path, $h);
@@ -15,6 +16,7 @@ $on = static fn (string $h) => $h === 'field' ? $path === 'field' : str_starts_w
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#21aa5b">
+  <meta name="hb-base" content="<?= base_url() ?>">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -28,7 +30,7 @@ $on = static fn (string $h) => $h === 'field' ? $path === 'field' : str_starts_w
   <link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>">
   <?= $this->renderSection('head') ?>
 </head>
-<body class="hbf-app">
+<body class="hbf-app" data-uid="<?= (int) current_user()['id'] ?>" data-hbf="<?= esc($hbf ?? '') ?>">
 <div class="hbf-shell">
   <div class="hbf-offline">You are offline. Some actions need internet.</div>
   <header class="hbf-top">
@@ -38,6 +40,7 @@ $on = static fn (string $h) => $h === 'field' ? $path === 'field' : str_starts_w
       <img src="<?= base_url('assets/icons/icon-192.png') ?>" alt="" width="34" height="34" style="border-radius:10px;background:#fff">
     <?php endif; ?>
     <h1><?= esc($title ?? 'Healthberry Track') ?></h1>
+    <span id="hbfSync" class="hbf-syncbadge" style="display:none"></span>
   </header>
 
   <div class="hbf-body">
@@ -74,6 +77,7 @@ $on = static fn (string $h) => $h === 'field' ? $path === 'field' : str_starts_w
 </script>
 <script src="<?= base_url('assets/vendor/sweetalert2/sweetalert2.all.min.js') ?>"></script>
 <script src="<?= base_url('assets/js/hb-ajax.js') ?>"></script>
+<script src="<?= base_url('assets/js/hb-field.js') ?>"></script>
 <?= $this->renderSection('scripts') ?>
 </body>
 </html>

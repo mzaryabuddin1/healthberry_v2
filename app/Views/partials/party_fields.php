@@ -13,7 +13,7 @@ $photoRequired = $mob;   // on site: camera photos are mandatory for Field Users
 ?>
 <div class="<?= $mob ? '' : 'hb-form-grid' ?>">
   <?php foreach ($fields as $fd): [$name, $label, $type, $required] = $fd; $opts = $fd[4] ?? []; ?>
-    <?php $wide = in_array($type, ['textarea', 'days'], true); ?>
+    <?php $wide = in_array($type, ['textarea', 'days', 'pills'], true); ?>
     <div class="<?= $ui ?>-field" <?= (! $mob && $wide) ? 'style="grid-column:1/-1"' : '' ?>>
       <label for="f_<?= $name ?>"><?= esc($label) ?> <?= $required ? $req : '' ?></label>
       <?php if ($type === 'textarea'): ?>
@@ -24,6 +24,18 @@ $photoRequired = $mob;   // on site: camera photos are mandatory for Field Users
             <label class="hb-day"><input type="checkbox" name="<?= $name ?>[]" value="<?= $d ?>" <?= in_array($d, $sel, true) ? 'checked' : '' ?>><span><?= $d ?></span></label>
           <?php endforeach; ?>
         </div>
+      <?php elseif ($type === 'pills'): $tags = array_filter(array_map('trim', explode(',', (string) $val($name)))); ?>
+        <div class="hb-pills" data-pills>
+          <div class="hb-pills-box"><?php foreach ($tags as $t): ?><span class="hb-pill"><?= esc($t) ?><button type="button" aria-label="Remove">&times;</button></span><?php endforeach; ?><input id="f_<?= $name ?>" type="text" class="hb-pills-input" list="dl_<?= $name ?>" placeholder="Type and press comma or Enter" autocomplete="off"></div>
+          <input type="hidden" name="<?= $name ?>" value="<?= esc(implode(',', $tags)) ?>">
+          <datalist id="dl_<?= $name ?>"><?php foreach ($opts as $o): ?><option value="<?= esc($o) ?>"><?php endforeach; ?></datalist>
+        </div>
+      <?php elseif ($type === 'city'): $cur = (string) $val($name); $found = false; ?>
+        <select class="<?= $ui ?>-select" id="f_<?= $name ?>" name="<?= $name ?>" <?= $required ? 'required' : '' ?>>
+          <option value="">Select city</option>
+          <?php foreach (city_options() as $prov => $cs): ?><optgroup label="<?= esc($prov) ?>"><?php foreach ($cs as $cn): if ($cn === $cur) $found = true; ?><option value="<?= esc($cn) ?>" <?= $cn === $cur ? 'selected' : '' ?>><?= esc($cn) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?>
+          <?php if ($cur !== '' && ! $found): ?><option value="<?= esc($cur) ?>" selected><?= esc($cur) ?></option><?php endif; ?>
+        </select>
       <?php elseif ($type === 'datalist'): ?>
         <input class="<?= $ui ?>-input" id="f_<?= $name ?>" name="<?= $name ?>" list="dl_<?= $name ?>" value="<?= esc($val($name)) ?>" <?= $required ? 'required' : '' ?> autocomplete="off" placeholder="Select or type">
         <datalist id="dl_<?= $name ?>"><?php foreach ($opts as $o): ?><option value="<?= esc($o) ?>"><?php endforeach; ?></datalist>
@@ -35,6 +47,27 @@ $photoRequired = $mob;   // on site: camera photos are mandatory for Field Users
     </div>
   <?php endforeach; ?>
 </div>
+
+<?php if (($c['table'] ?? '') === 'doctors'):
+    $allProducts = db_connect()->table('products')->select('id, name, strength, pack')->where('is_active', 1)->orderBy('name')->get()->getResultArray();
+    $chosen = old('product_ids');
+    if ($chosen === null) {
+        $chosen = ! empty($row['id']) ? array_column(db_connect()->table('doctor_products')->select('product_id')->where('doctor_id', $row['id'])->get()->getResultArray(), 'product_id') : [];
+    }
+    $chosen = array_map('strval', (array) $chosen);
+?>
+<div class="<?= $ui ?>-field" style="margin-top:14px">
+  <label>Products to promote to this doctor <span class="hb-sub" style="font-weight:400">(optional)</span></label>
+  <?php if ($allProducts): ?>
+  <input type="search" class="<?= $ui ?>-input" id="prod_filter" placeholder="Filter products..." autocomplete="off" style="margin-bottom:8px">
+  <div class="hb-chips-pick" id="prodPick">
+    <?php foreach ($allProducts as $pr): ?>
+      <label class="hb-chip-opt" data-name="<?= esc(mb_strtolower($pr['name'])) ?>"><input type="checkbox" name="product_ids[]" value="<?= $pr['id'] ?>" <?= in_array((string) $pr['id'], $chosen, true) ? 'checked' : '' ?>><span><?= esc($pr['name']) ?><?= $pr['strength'] && $pr['strength'] !== '-' ? ' <small>' . esc($pr['strength']) . '</small>' : '' ?></span></label>
+    <?php endforeach; ?>
+  </div>
+  <?php else: ?><div class="hb-sub">No active products yet.</div><?php endif; ?>
+</div>
+<?php endif; ?>
 
 <div class="hb-mapbox">
   <label class="hb-maplabel">Location on map <?= $req ?></label>
@@ -60,3 +93,40 @@ $photoRequired = $mob;   // on site: camera photos are mandatory for Field Users
     </div>
   <?php endforeach; ?>
 </div>
+
+<script>
+(function () {
+  document.querySelectorAll('[data-pills]').forEach(function (w) {
+    var box = w.querySelector('.hb-pills-box'), input = w.querySelector('.hb-pills-input'), hid = w.querySelector('input[type=hidden]');
+    function sync() { hid.value = Array.prototype.map.call(box.querySelectorAll('.hb-pill'), function (p) { return p.firstChild.textContent; }).join(','); }
+    function add(t) {
+      t = t.replace(/\s+/g, ' ').trim(); if (!t) return;
+      var dup = Array.prototype.some.call(box.querySelectorAll('.hb-pill'), function (p) { return p.firstChild.textContent.toLowerCase() === t.toLowerCase(); });
+      if (!dup) {
+        var s = document.createElement('span'); s.className = 'hb-pill'; s.appendChild(document.createTextNode(t));
+        var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Remove'); b.innerHTML = '&times;'; s.appendChild(b);
+        box.insertBefore(s, input);
+      }
+      input.value = ''; sync();
+    }
+    box.addEventListener('click', function (e) {
+      if (e.target.tagName === 'BUTTON') { e.target.parentNode.remove(); sync(); } else input.focus();
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(input.value); }
+      else if (e.key === 'Backspace' && !input.value) { var l = box.querySelectorAll('.hb-pill'); if (l.length) { l[l.length - 1].remove(); sync(); } }
+    });
+    input.addEventListener('input', function () {
+      if (input.value.indexOf(',') > -1) { var parts = input.value.split(','); parts.slice(0, -1).forEach(add); input.value = parts[parts.length - 1]; }
+    });
+    input.addEventListener('change', function () { add(input.value); });
+    input.addEventListener('blur', function () { add(input.value); });
+    sync();
+  });
+  var pf = document.getElementById('prod_filter');
+  if (pf) pf.addEventListener('input', function () {
+    var q = pf.value.toLowerCase().trim();
+    document.querySelectorAll('#prodPick .hb-chip-opt').forEach(function (l) { l.style.display = !q || l.dataset.name.indexOf(q) > -1 ? '' : 'none'; });
+  });
+})();
+</script>

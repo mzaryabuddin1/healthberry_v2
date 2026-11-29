@@ -26,6 +26,9 @@ class Parties extends BaseController
         $db = db_connect();
         $q  = $db->table($c['table'] . ' t')->select('t.*, u.name AS requester')->join('users u', 'u.id = t.requested_by', 'left');
 
+        if ($type === 'doctors') {
+            $q->where('t.merged_into', null);   // merged duplicates stay in history only
+        }
         $status = $this->request->getGet('status');
         if ($status) {
             $q->where('t.status', $status);
@@ -77,6 +80,9 @@ class Parties extends BaseController
                 return redirect()->to('/admin/' . $type)->with('error', 'Record not found.');
             }
             $db->table($c['table'])->where('id', $id)->update($row + ['updated_at' => $now]);
+            if ($type === 'doctors') {
+                PartySpec::saveDoctorProducts($id, PartySpec::productIds($p));
+            }
             audit($type, $id, 'edited');
             return redirect()->to('/admin/' . $type)->with('success', $c['label'] . ' updated.');
         }
@@ -93,7 +99,11 @@ class Parties extends BaseController
             'updated_at'   => $now,
         ];
         $db->table($c['table'])->insert($row);
-        audit($type, (int) $db->insertID(), 'created');
+        $newId = (int) $db->insertID();
+        if ($type === 'doctors') {
+            PartySpec::saveDoctorProducts($newId, PartySpec::productIds($p));
+        }
+        audit($type, $newId, 'created');
 
         $msg = $c['label'] . ' added' . ($row['status'] === 'active' ? ' and active.' : ' and sent to Super Admin for approval.');
         if ($dup) {
@@ -138,6 +148,9 @@ class Parties extends BaseController
             }
             $upd += ['status' => $action === 'return' ? 'returned' : 'rejected', 'return_reason' => $reason];
         } elseif ($action === 'reactivate') {
+            if (! empty($row['merged_into'])) {
+                return redirect()->back()->with('error', 'This record was merged into another doctor and cannot be reactivated.');
+            }
             if ($me['role'] !== 'super_admin' || $stage !== 'inactive') {
                 return redirect()->back()->with('error', 'Only Super Admin can reactivate an inactive record.');
             }

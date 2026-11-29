@@ -14,6 +14,27 @@ $routes->get('logout', 'Auth::logout');
 $routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Admin'], static function (RouteCollection $r) {
     $r->get('/', 'Dashboard::index', ['filter' => 'role:super_admin,manager,sales_user']);
     $r->get('team', 'Dashboard::team', ['filter' => 'role:super_admin,manager,sales_user']);
+    $r->get('charts', 'Charts::data', ['filter' => 'role:super_admin,manager']);
+
+    // Super Admin only: teams, holidays, rules, merge doctors
+    $r->group('', ['filter' => 'role:super_admin'], static function (RouteCollection $r) {
+        $r->get('teams', 'Teams::index');
+        $r->get('teams/new', 'Teams::form');
+        $r->get('teams/(:num)/edit', 'Teams::form/$1');
+        $r->post('teams', 'Teams::save');
+        $r->post('teams/(:num)', 'Teams::save/$1');
+        $r->post('teams/(:num)/delete', 'Teams::delete/$1');
+
+        $r->get('holidays', 'Holidays::index');
+        $r->post('holidays', 'Holidays::save');
+        $r->post('holidays/(:num)/delete', 'Holidays::delete/$1');
+
+        $r->get('settings', 'Settings::index');
+        $r->post('settings', 'Settings::save');
+
+        $r->get('doctors/merge', 'DoctorMerge::index');
+        $r->post('doctors/merge', 'DoctorMerge::save');
+    });
 
     // Invoices: all three roles (actions are guarded in the controller)
     $r->group('invoices', ['filter' => 'role:super_admin,manager,sales_user'], static function (RouteCollection $r) {
@@ -57,6 +78,10 @@ $routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Adm
         $r->get('visits/copy-preview', 'Visits::copyPreview');
         $r->post('visits/copy', 'Visits::copySave');
         $r->post('visits/(:num)/(approve|reject|cancel|exc-approve|exc-reject)', 'Visits::decide/$1/$2');
+
+        // Users: progress dashboard (Super Admin, and a manager for their own team)
+        $r->get('users/(:num)/dashboard', 'Users::dashboard/$1');
+        $r->get('attendance', 'Attendance::index');
 
         // Targets
         $r->get('targets', 'Targets::index');
@@ -104,6 +129,20 @@ $routes->group('field', ['filter' => ['auth', 'role:field_user,manager'], 'names
     $r->post('gifts/(:num)/handover', 'Gifts::handover/$1');
     $r->post('gifts/(:num)/cancel', 'Gifts::cancel/$1');
 
+    $r->get('sync/plan', 'Sync::plan');
+    $r->post('sync/push', 'Sync::push');
+    $r->get('attendance', 'Attendance::index');
+    $r->get('sales/new', 'Sales::form');
+
+    // Field Manager: own team's progress + planning
+    $r->group('team', ['filter' => 'role:manager'], static function (RouteCollection $r) {
+        $r->get('/', 'Team::index');
+        $r->get('plan', 'Team::planForm');
+        $r->post('plan', '\App\Controllers\Admin\Visits::save');
+        $r->get('(:num)', 'Team::member/$1');
+    });
+
+    $r->get('progress', 'Home::progress');
     $r->get('more', 'Home::more');
     $r->get('catalogue', 'Home::catalogue');
 });

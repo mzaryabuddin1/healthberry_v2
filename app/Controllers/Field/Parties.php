@@ -52,7 +52,11 @@ class Parties extends BaseController
             'requested_by' => $me['id'], 'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s'),
         ];
         $db->table($c['table'])->insert($row);
-        audit($type, (int) $db->insertID(), 'requested');
+        $newId = (int) $db->insertID();
+        if ($type === 'doctors') {
+            PartySpec::saveDoctorProducts($newId, PartySpec::productIds($p));
+        }
+        audit($type, $newId, 'requested');
 
         $msg = 'Request submitted for review.';
         if ($dup) {

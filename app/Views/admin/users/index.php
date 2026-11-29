@@ -6,13 +6,14 @@
 </div>
 <div class="hb-card hb-card-flush"><div class="hb-table-wrap">
 <table class="hb-table">
-  <thead><tr><th>Name</th><th>Login ID</th><th>Role</th><th>Manager</th><th>Mobile</th><th>Status</th><th></th></tr></thead>
+  <thead><tr><th>Name</th><th>Login ID</th><th>Role</th><th>Team</th><th>Manager</th><th>Mobile</th><th>Status</th><th></th></tr></thead>
   <tbody>
   <?php foreach ($users as $u): ?>
     <tr>
-      <td><b><?= esc($u['name']) ?></b><div class="hb-sub"><?= esc($u['email']) ?></div></td>
+      <td><a href="<?= site_url('admin/users/' . $u['id'] . '/dashboard') ?>" style="color:inherit"><b><?= esc($u['name']) ?></b></a><div class="hb-sub"><?= esc($u['email']) ?></div></td>
       <td><?= esc($u['login_id']) ?></td>
       <td><?= esc(role_label($u['role'])) ?></td>
+      <td><?= esc($u['team_name'] ?? '-') ?></td>
       <td><?= esc($u['manager_name'] ?? '-') ?></td>
       <td><?= esc($u['mobile']) ?></td>
       <td><?= status_badge($u['is_active'] ? 'active' : 'inactive') ?></td>
@@ -26,7 +27,7 @@
       </div></td>
     </tr>
   <?php endforeach; ?>
-  <?php if (! $users): ?><tr><td colspan="7" class="hb-empty">No users yet.</td></tr><?php endif; ?>
+  <?php if (! $users): ?><tr><td colspan="8" class="hb-empty">No users yet.</td></tr><?php endif; ?>
   </tbody>
 </table></div></div>
 <?= $this->endSection() ?>
