@@ -10,7 +10,7 @@
   <title>Sign in | Healthberry Track</title>
   <link rel="stylesheet" href="<?= base_url('assets/css/theme.css') ?>">
   <link rel="stylesheet" href="<?= base_url('assets/css/brand.css') ?>">
-  <link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>">
+  <link rel="stylesheet" href="<?= asset_v('assets/css/app.css') ?>">
 </head>
 <body>
 <div class="hb-auth">
@@ -35,7 +35,7 @@
   </form>
 </div>
 <script src="<?= base_url('assets/vendor/sweetalert2/sweetalert2.all.min.js') ?>"></script>
-<script src="<?= base_url('assets/js/hb-ajax.js') ?>"></script>
+<script src="<?= asset_v('assets/js/hb-ajax.js') ?>"></script>
 <script>
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('<?= base_url('sw.js') ?>').catch(() => {}));
 </script>

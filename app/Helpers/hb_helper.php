@@ -101,6 +101,16 @@ if (! function_exists('setting_val')) {
     }
 }
 
+if (! function_exists('asset_v')) {
+    /** Asset URL with a version taken from the file time, so browsers never keep a stale copy after an update. */
+    function asset_v(string $path): string
+    {
+        $f = FCPATH . $path;
+
+        return base_url($path) . (is_file($f) ? '?v=' . filemtime($f) : '');
+    }
+}
+
 if (! function_exists('city_options')) {
     /** [province => [city names]] for the city dropdown. */
     function city_options(): array

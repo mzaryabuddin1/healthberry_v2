@@ -37,31 +37,13 @@ $kpis = [
 
 <div class="<?= $card ?>" style="margin-top:14px">
   <h3 class="hb-ptitle">Attendance calendar</h3>
-  <div class="hb-cal">
-    <?php foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $dn): ?><div class="hb-cal-h"><?= $dn ?></div><?php endforeach; ?>
-    <?php
-    $lead = (int) date('N', strtotime($m['from'])) - 1;
-    for ($i = 0; $i < $lead; $i++) echo '<div class="hb-cal-x"></div>';
-    foreach ($days as $d):
-        $a   = $s['attendance'][$d] ?? null;
-        $hol = $s['holidays'][$d] ?? null;
-        $off = \App\Libraries\UserStats::isWeeklyOff($d);
-        $cls = $hol ? 'hol' : ($off && ! $a ? 'off' : ($a ? 'pre' : ($d > $today ? 'fut' : ($d === $today ? 'tod' : 'abs'))));
-        $c   = $s['calls'][$d] ?? 0;
-        $sales = $s['entered_daily'][$d] ?? 0;
-        $tip = date('D d M', strtotime($d)) . ($hol ? ' · Holiday: ' . $hol : ($a ? ' · In at ' . date('H:i', strtotime($a['marked_at'])) : ($cls === 'abs' ? ' · Absent' : '')));
-        ?>
-      <div class="hb-cal-d <?= $cls ?>" title="<?= esc($tip) ?>"><span class="n"><?= (int) date('j', strtotime($d)) ?></span>
-        <?php if ($hol): ?><small>Holiday</small><?php elseif ($a): ?><small><?= date('H:i', strtotime($a['marked_at'])) ?></small><?php elseif ($cls === 'abs'): ?><small>Absent</small><?php elseif ($off): ?><small>Off</small><?php endif; ?>
-        <?php if ($c || $sales): ?><em><?= $c ? $c . ' call' . ($c > 1 ? 's' : '') : '' ?><?= $c && $sales ? ' · ' : '' ?><?= $sales ? number_format($sales / 1000, $sales >= 10000 ? 0 : 1) . 'k' : '' ?></em><?php endif; ?></div>
-    <?php endforeach; ?>
-  </div>
+  <div id="progCal" class="hb-fc"></div>
   <div class="hb-legend"><span class="pre">Present</span><span class="abs">Absent</span><span class="hol">Holiday</span><span class="off">Weekly off</span></div>
 </div>
 
 <div class="hb-pgrid">
-  <div class="<?= $card ?>"><h3 class="hb-ptitle">Valid calls per day <small>(goal <?= $goal ?>)</small></h3><div class="hb-chartbox"><canvas id="chCalls"></canvas></div></div>
-  <div class="<?= $card ?>"><h3 class="hb-ptitle">Sales per day <small>(PKR)</small></h3><div class="hb-chartbox"><canvas id="chSales"></canvas></div></div>
+  <div class="<?= $card ?>"><h3 class="hb-ptitle">Valid calls per day <small>(goal <?= $goal ?>)</small></h3><div class="hb-chartbox"><div id="chCalls"></div></div></div>
+  <div class="<?= $card ?>"><h3 class="hb-ptitle">Sales per day <small>(PKR)</small></h3><div class="hb-chartbox"><div id="chSales"></div></div></div>
 </div>
 
 <div class="hb-pgrid" style="margin-top:14px">
@@ -88,4 +70,17 @@ $kpis = [
   </div>
 </div>
 
+<?php
+$events = [];
+foreach ($days as $d) {
+    $a = $s['attendance'][$d] ?? null; $hol = $s['holidays'][$d] ?? null; $off = \App\Libraries\UserStats::isWeeklyOff($d);
+    if ($hol) { $events[] = ['start' => $d, 'title' => $hol, 'color' => '#f59e0b']; continue; }
+    if ($a) { $events[] = ['start' => $d, 'title' => 'In ' . date('H:i', strtotime($a['marked_at'])), 'color' => '#21aa5b']; }
+    elseif (! $off && $d < $today) { $events[] = ['start' => $d, 'title' => 'Absent', 'color' => '#ef4444']; }
+    elseif ($off) { $events[] = ['start' => $d, 'display' => 'background', 'color' => '#e5e7eb']; }
+    if (($s['calls'][$d] ?? 0) > 0) { $events[] = ['start' => $d, 'title' => $s['calls'][$d] . ' call' . ($s['calls'][$d] > 1 ? 's' : ''), 'color' => '#3b82f6']; }
+    if (($s['entered_daily'][$d] ?? 0) > 0) { $events[] = ['start' => $d, 'title' => 'PKR ' . number_format($s['entered_daily'][$d] / 1000, 1) . 'k', 'color' => '#8b5cf6']; }
+}
+?>
+<script>window.HB_CAL = <?= json_encode(['initial' => $m['from'], 'events' => $events]) ?>;</script>
 <script>window.HB_PROGRESS = <?= json_encode($chart) ?>;</script>

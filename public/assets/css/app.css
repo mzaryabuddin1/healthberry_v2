@@ -369,3 +369,20 @@ button.hb-cal-d.pick { cursor:pointer; } button.hb-cal-d.pick:hover { border-col
 .hbf-seg a { cursor:pointer; }
 
 .hb-radio input[type=radio], .hb-radio input[type=checkbox], .hb-switch ~ input { -webkit-appearance:auto; appearance:auto; width:16px; height:16px; flex:none; accent-color:var(--hb-primary); opacity:1; position:static; }
+
+/* FullCalendar + chart card polish */
+.hb-fc { --fc-border-color:#e5ebe7; --fc-today-bg-color:rgba(33,170,91,.08); --fc-button-bg-color:#fff; --fc-button-text-color:#374151; --fc-button-border-color:#d6dfd9; --fc-button-hover-bg-color:#eaf7ef; --fc-button-hover-border-color:#21aa5b; --fc-button-active-bg-color:#21aa5b; --fc-button-active-border-color:#21aa5b; --fc-event-border-color:transparent; font-size:13px; }
+.hb-fc .fc-toolbar-title { font-size:17px; font-weight:700; }
+.hb-fc .fc-button { border-radius:10px; text-transform:capitalize; box-shadow:none !important; }
+.hb-fc .fc-button-primary:not(:disabled):active, .hb-fc .fc-button-primary:not(:disabled).fc-button-active { color:#fff; }
+.hb-fc .fc-col-header-cell-cushion { font-size:11px; text-transform:uppercase; color:#9ca3af; font-weight:700; padding:6px 0; text-decoration:none; }
+.hb-fc .fc-daygrid-day-number { font-weight:700; color:#374151; text-decoration:none; padding:4px 6px; }
+.hb-fc .fc-daygrid-day { cursor:pointer; } .hb-fc .fc-daygrid-day:hover { background:#f4faf6; }
+.hb-fc .fc-daygrid-event { border-radius:6px; padding:1px 5px; font-size:11px; font-weight:600; margin:1px 3px; }
+.hb-fc .fc-theme-standard td, .hb-fc .fc-theme-standard th, .hb-fc .fc-theme-standard .fc-scrollgrid { border-color:var(--fc-border-color); }
+.hb-fc .hb-fc-off { background:#f3f4f6; }
+#progCal .fc-daygrid-day { cursor:default; } #progCal .fc-daygrid-day:hover { background:transparent; }
+.hb-chartsec .hb-card, .hb-pgrid .hb-card { box-shadow:0 1px 2px rgba(16,24,40,.04), 0 4px 14px rgba(16,24,40,.04); }
+.hb-chartbox { height:auto; min-height:240px; }
+.hb-chartbox .apexcharts-canvas { margin:0 auto; }
+@media (max-width:520px) { .hb-fc .fc-daygrid-event { font-size:9px; padding:0 2px; margin:1px; } .hb-fc .fc-toolbar { flex-wrap:wrap; gap:6px; } }

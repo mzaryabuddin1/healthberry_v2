@@ -34,7 +34,7 @@ $isActive = static function (string $href) use ($path): bool {
   <link rel="icon" type="image/png" href="<?= base_url('assets/icons/favicon.png') ?>">
   <link rel="stylesheet" href="<?= base_url('assets/css/theme.css') ?>">
   <link rel="stylesheet" href="<?= base_url('assets/css/brand.css') ?>">
-  <link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>">
+  <link rel="stylesheet" href="<?= asset_v('assets/css/app.css') ?>">
   <?= $this->renderSection('head') ?>
   <script defer src="<?= base_url('assets/main.bundle.js') ?>"></script>
 </head>
@@ -92,7 +92,7 @@ $isActive = static function (string $href) use ($path): bool {
   </main>
 </div>
 <script src="<?= base_url('assets/vendor/sweetalert2/sweetalert2.all.min.js') ?>"></script>
-<script src="<?= base_url('assets/js/hb-ajax.js') ?>"></script>
+<script src="<?= asset_v('assets/js/hb-ajax.js') ?>"></script>
 <?= $this->renderSection('scripts') ?>
 </body>
 </html>

@@ -27,7 +27,7 @@ $on = static fn (string $h) => $h === 'field' ? $path === 'field' : str_starts_w
   <title><?= esc($title ?? 'Healthberry Track') ?></title>
   <link rel="stylesheet" href="<?= base_url('assets/css/theme.css') ?>">
   <link rel="stylesheet" href="<?= base_url('assets/css/brand.css') ?>">
-  <link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>">
+  <link rel="stylesheet" href="<?= asset_v('assets/css/app.css') ?>">
   <?= $this->renderSection('head') ?>
 </head>
 <body class="hbf-app" data-uid="<?= (int) current_user()['id'] ?>" data-hbf="<?= esc($hbf ?? '') ?>">
@@ -76,8 +76,8 @@ $on = static fn (string $h) => $h === 'field' ? $path === 'field' : str_starts_w
   });
 </script>
 <script src="<?= base_url('assets/vendor/sweetalert2/sweetalert2.all.min.js') ?>"></script>
-<script src="<?= base_url('assets/js/hb-ajax.js') ?>"></script>
-<script src="<?= base_url('assets/js/hb-field.js') ?>"></script>
+<script src="<?= asset_v('assets/js/hb-ajax.js') ?>"></script>
+<script src="<?= asset_v('assets/js/hb-field.js') ?>"></script>
 <?= $this->renderSection('scripts') ?>
 </body>
 </html>

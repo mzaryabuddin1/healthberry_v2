@@ -15,5 +15,5 @@
 <?= $this->endSection() ?>
 <?= $this->section('scripts') ?>
 <script src="<?= base_url('assets/vendor/leaflet/leaflet.js') ?>"></script>
-<script src="<?= base_url('assets/js/hb-map.js') ?>"></script>
+<script src="<?= asset_v('assets/js/hb-map.js') ?>"></script>
 <?= $this->endSection() ?>

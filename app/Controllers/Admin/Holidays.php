@@ -22,6 +22,19 @@ class Holidays extends BaseController
         ]);
     }
 
+    /** FullCalendar feed: holidays between ?start and ?end. */
+    public function events()
+    {
+        $from = substr((string) $this->request->getGet('start'), 0, 10);
+        $to   = substr((string) $this->request->getGet('end'), 0, 10);
+        $out  = [];
+        foreach (db_connect()->table('holidays')->where('holiday_date >=', $from ?: '1970-01-01')->where('holiday_date <=', $to ?: '2100-01-01')->get()->getResultArray() as $h) {
+            $out[] = ['id' => (int) $h['id'], 'title' => $h['title'], 'start' => $h['holiday_date'], 'allDay' => true, 'color' => '#f59e0b', 'textColor' => '#3b2a00'];
+        }
+
+        return $this->response->setJSON($out);
+    }
+
     /** Add one day or a range (from..to, max 60 days). Existing days get their title updated. */
     public function save()
     {

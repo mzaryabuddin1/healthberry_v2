@@ -26,6 +26,7 @@ $routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Adm
         $r->post('teams/(:num)/delete', 'Teams::delete/$1');
 
         $r->get('holidays', 'Holidays::index');
+        $r->get('holidays/events', 'Holidays::events');
         $r->post('holidays', 'Holidays::save');
         $r->post('holidays/(:num)/delete', 'Holidays::delete/$1');
 

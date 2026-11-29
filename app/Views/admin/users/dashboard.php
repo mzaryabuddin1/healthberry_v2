@@ -16,6 +16,8 @@
 </div>
 <?= $this->endSection() ?>
 <?= $this->section('scripts') ?>
-<script src="<?= base_url('assets/vendor/chartjs/chart.umd.min.js') ?>"></script>
-<script src="<?= base_url('assets/js/hb-charts.js') ?>"></script>
+<script src="<?= base_url('assets/vendor/apexcharts/apexcharts.min.js') ?>"></script>
+<script src="<?= base_url('assets/vendor/fullcalendar/index.global.min.js') ?>"></script>
+<script src="<?= asset_v('assets/js/hb-charts.js') ?>"></script>
+<script src="<?= asset_v('assets/js/hb-cal.js') ?>"></script>
 <?= $this->endSection() ?>

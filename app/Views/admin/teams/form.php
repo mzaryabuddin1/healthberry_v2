@@ -60,7 +60,7 @@ $fieldUsers = array_filter($users, fn ($u) => $u['role'] === 'field_user');
 <?= $this->endSection() ?>
 <?= $this->section('scripts') ?>
 <script src="<?= base_url('assets/vendor/leaflet/leaflet.js') ?>"></script>
-<script src="<?= base_url('assets/js/hb-map.js') ?>"></script>
+<script src="<?= asset_v('assets/js/hb-map.js') ?>"></script>
 <script>
 document.getElementById('mem_filter').addEventListener('input', function () {
   var q = this.value.toLowerCase().trim();
