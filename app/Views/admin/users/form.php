@@ -1,7 +1,7 @@
 <?= $this->extend('layouts/admin') ?>
 <?= $this->section('content') ?>
 <?php $v = fn ($k, $d = '') => old($k, $u[$k] ?? $d); ?>
-<form class="hb-card" method="post" action="<?= site_url($u ? 'admin/users/' . $u['id'] : 'admin/users') ?>">
+<form class="hb-card" method="post" enctype="multipart/form-data" action="<?= site_url($u ? 'admin/users/' . $u['id'] : 'admin/users') ?>">
   <?= csrf_field() ?>
   <div class="hb-form-note"><span class="req">*</span> Required fields</div>
   <div class="hb-form-grid">
@@ -22,6 +22,14 @@
     <div class="hb-field"><label><?= $u ? 'New password (leave blank to keep)' : 'Password <span class="req">*</span>' ?></label><input class="hb-input" type="password" name="password" <?= $u ? '' : 'required' ?> autocomplete="new-password"></div>
     <div class="hb-field"><label>Status</label>
       <label style="display:flex;gap:8px;align-items:center;font-weight:500;min-height:42px"><input type="checkbox" name="is_active" value="1" <?= ($u['is_active'] ?? 1) ? 'checked' : '' ?>> Active</label></div>
+    <div class="hb-field" style="grid-column:1/-1"><label>Photo</label>
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+        <?php if ($u): ?><?= user_avatar($u, 'width:64px;height:64px;margin:0;flex:none;font-size:22px') ?><?php endif; ?>
+        <input class="hb-input" type="file" name="photo" accept="image/jpeg,image/png,image/webp" data-photo style="flex:1;min-width:220px">
+        <?php if (! empty($u['photo'])): ?><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" name="remove_photo" value="1"> Remove photo</label><?php endif; ?>
+      </div>
+      <div class="hb-sub">Shown on the team dashboard and progress pages. JPG, PNG or WebP.</div>
+    </div>
   </div>
   <div class="hb-actions"><button class="hb-btn hb-btn-primary">Save user</button><a class="hb-btn hb-btn-outline" href="<?= site_url('admin/users') ?>">Cancel</a></div>
 </form>

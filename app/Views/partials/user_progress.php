@@ -24,7 +24,9 @@ $kpis = [
 ];
 ?>
 <div class="hb-pmonth">
+  <?php if (! $s['joined'] || $m['key'] > substr($s['joined'], 0, 7)): ?>
   <a class="<?= $ui ?>-pm-btn" href="<?= $base ?>?month=<?= $m['prev'] ?>" aria-label="Previous month">&lsaquo;</a>
+  <?php else: ?><span class="<?= $ui ?>-pm-btn is-off" title="Account created <?= esc(date('d M Y', strtotime($s['joined']))) ?>" aria-disabled="true">&lsaquo;</span><?php endif; ?>
   <b><?= esc($m['label']) ?></b>
   <a class="<?= $ui ?>-pm-btn" href="<?= $base ?>?month=<?= $m['next'] ?>" aria-label="Next month">&rsaquo;</a>
 </div>
@@ -36,7 +38,7 @@ $kpis = [
 </div>
 
 <div class="<?= $card ?>" style="margin-top:14px">
-  <h3 class="hb-ptitle">Attendance calendar</h3>
+  <h3 class="hb-ptitle">Attendance calendar<?php if ($s['joined'] && $s['joined'] >= $m['from']): ?> <small>(from <?= esc(date('d M Y', strtotime($s['joined']))) ?>, when the account was created)</small><?php endif; ?></h3>
   <div id="progCal" class="hb-fc"></div>
   <div class="hb-legend"><span class="pre">Present</span><span class="abs">Absent</span><span class="hol">Holiday</span><span class="off">Weekly off</span></div>
 </div>
@@ -74,10 +76,11 @@ $kpis = [
 $events = [];
 foreach ($days as $d) {
     $a = $s['attendance'][$d] ?? null; $hol = $s['holidays'][$d] ?? null; $off = \App\Libraries\UserStats::isWeeklyOff($d);
-    if ($hol) { $events[] = ['start' => $d, 'title' => $hol, 'color' => '#f59e0b']; continue; }
+    $before = $s['joined'] && $d < $s['joined'];   // days before the account existed stay empty
+    if ($hol && ! $before) { $events[] = ['start' => $d, 'title' => $hol, 'color' => '#f59e0b']; continue; }
     if ($a) { $events[] = ['start' => $d, 'title' => 'In ' . date('H:i', strtotime($a['marked_at'])), 'color' => '#21aa5b']; }
-    elseif (! $off && $d < $today) { $events[] = ['start' => $d, 'title' => 'Absent', 'color' => '#ef4444']; }
-    elseif ($off) { $events[] = ['start' => $d, 'display' => 'background', 'color' => '#e5e7eb']; }
+    elseif (in_array($d, $s['absent_days'], true)) { $events[] = ['start' => $d, 'title' => 'Absent', 'color' => '#ef4444']; }
+    elseif ($off && ! $before) { $events[] = ['start' => $d, 'display' => 'background', 'color' => '#e5e7eb']; }
     if (($s['calls'][$d] ?? 0) > 0) { $events[] = ['start' => $d, 'title' => $s['calls'][$d] . ' call' . ($s['calls'][$d] > 1 ? 's' : ''), 'color' => '#3b82f6']; }
     if (($s['entered_daily'][$d] ?? 0) > 0) { $events[] = ['start' => $d, 'title' => 'PKR ' . number_format($s['entered_daily'][$d] / 1000, 1) . 'k', 'color' => '#8b5cf6']; }
 }

@@ -3,7 +3,7 @@
 <?php $st = ['submitted', 'verified', 'returned', 'approved', 'rejected']; ?>
 <div class="hb-toolbar">
   <form class="hb-filters" method="get">
-    <div class="hb-field"><select class="hb-select" name="status" onchange="this.form.submit()"><option value="">All<?= $me['role'] === 'sales_user' ? ' (awaiting verification by default)' : '' ?></option>
+    <div class="hb-field"><select class="hb-select" name="status" onchange="this.form.submit()"><option value="">All</option>
       <?php foreach ($st as $s): ?><option value="<?= $s ?>" <?= $status === $s ? 'selected' : '' ?>><?= ucfirst($s) ?></option><?php endforeach; ?></select></div>
   </form>
   <div class="hb-sub">Only approved invoices count in sales and targets.</div>

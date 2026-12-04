@@ -2,6 +2,7 @@
 $tabs = [
     'requests' => ['admin/gifts', 'Requests', 'gift'],
     'stock'    => ['admin/gifts/stock', 'Stock & balance', 'package'],
+    'history'  => ['admin/gifts/history', 'Given to doctors', 'users'],
     'log'      => ['admin/gifts/log', 'Movement log', 'file-text'],
 ];
 ?>

@@ -8,7 +8,7 @@ use App\Libraries\Hb;
 
 class Gifts extends BaseController
 {
-    /** Gift requests: approvals queue + everything assigned / handed over. */
+    /** Gift requests: approvals queue, returns to confirm and everything issued. */
     public function index()
     {
         $me  = current_user();
@@ -16,13 +16,14 @@ class Gifts extends BaseController
         $ids = Hb::scopeUserIds($me);
 
         $q = $db->table('gift_requests g')
-            ->select('g.*, d.name AS doctor_name, u.name AS field_name, i.name AS gift_name')
-            ->join('doctors d', 'd.id = g.doctor_id', 'left')->join('users u', 'u.id = g.field_user_id', 'left')->join('gift_items i', 'i.id = g.gift_item_id', 'left');
+            ->select('g.*, u.name AS field_name, i.name AS gift_name')
+            ->join('users u', 'u.id = g.field_user_id', 'left')->join('gift_items i', 'i.id = g.gift_item_id', 'left');
         if ($ids !== null) {
             $q->whereIn('g.field_user_id', $ids);
         }
         if ($s = $this->request->getGet('status')) {
-            $q->where('g.status', $s);
+            // Older rows may carry given / not_given: they were all issued to the user.
+            $s === 'issued' ? $q->whereIn('g.status', ['assigned', 'given', 'not_given']) : $q->where('g.status', $s);
         }
 
         $fq = $db->table('users')->select('id, name')->where('role', 'field_user')->where('is_active', 1);
@@ -36,10 +37,10 @@ class Gifts extends BaseController
         }
 
         return view('admin/gifts/index', [
+            'returns'    => GiftStock::returns($ids, ['waiting']),
             'title'      => 'Gifts',
             'tab'        => 'requests',
-            'rows'       => $q->orderBy("FIELD(g.status,'requested','assigned','given','not_given','rejected','cancelled')", '', false)->orderBy('g.id', 'DESC')->limit(300)->get()->getResultArray(),
-            'doctors'    => $db->table('doctors')->where('status', 'active')->orderBy('name')->get()->getResultArray(),
+            'rows'       => $q->orderBy("g.status = 'requested'", 'DESC', false)->orderBy('g.id', 'DESC')->limit(300)->get()->getResultArray(),
             'fieldUsers' => $fq->orderBy('name')->get()->getResultArray(),
             'items'      => $db->table('gift_items')->where('is_active', 1)->orderBy('name')->get()->getResultArray(),
             'stock'      => GiftStock::availableMap(),
@@ -56,9 +57,9 @@ class Gifts extends BaseController
         $me = current_user();
 
         $itemId = (int) ($p['gift_item_id'] ?? 0);
-        $req    = ['doctor_id' => $p['doctor_id'] ?? '', 'field_user_id' => $p['field_user_id'] ?? '', 'qty' => $p['qty'] ?? ''];
-        if (! $this->validateData($req, ['doctor_id' => 'required|is_natural_no_zero', 'field_user_id' => 'required|is_natural_no_zero', 'qty' => 'required|is_natural_no_zero']) || ! $itemId) {
-            return redirect()->back()->withInput()->with('error', 'Doctor, field user, gift item and quantity are required.');
+        $req    = ['field_user_id' => $p['field_user_id'] ?? '', 'qty' => $p['qty'] ?? ''];
+        if (! $this->validateData($req, ['field_user_id' => 'required|is_natural_no_zero', 'qty' => 'required|is_natural_no_zero']) || ! $itemId) {
+            return redirect()->back()->withInput()->with('error', 'Field user, gift item and quantity are required.');
         }
         $ids = Hb::scopeUserIds($me);
         if ($ids !== null && ! in_array((int) $p['field_user_id'], $ids, true)) {
@@ -70,13 +71,13 @@ class Gifts extends BaseController
 
         $now = date('Y-m-d H:i:s');
         $db->table('gift_requests')->insert([
-            'doctor_id' => (int) $p['doctor_id'], 'field_user_id' => (int) $p['field_user_id'], 'gift_item_id' => $itemId,
-            'qty' => (int) $p['qty'], 'expected_date' => ($p['expected_date'] ?? '') ?: null,
+            'field_user_id' => (int) $p['field_user_id'], 'gift_item_id' => $itemId,
+            'qty' => (int) $p['qty'],
             'status' => 'assigned', 'requested_by' => $me['id'], 'approved_by' => $me['id'], 'approved_at' => $now,
             'created_at' => $now, 'updated_at' => $now,
         ]);
         $id  = (int) $db->insertID();
-        $err = GiftStock::allocate($itemId, (int) $p['qty'], (int) $p['field_user_id'], (int) $p['doctor_id'], $id);
+        $err = GiftStock::allocate($itemId, (int) $p['qty'], (int) $p['field_user_id'], $id);
         if ($err) {
             $db->table('gift_requests')->where('id', $id)->delete();
 
@@ -84,7 +85,7 @@ class Gifts extends BaseController
         }
         audit('gift', $id, 'assigned');
 
-        return redirect()->to('/admin/gifts')->with('success', 'Gift assigned to the field user and taken out of stock.');
+        return redirect()->to('/admin/gifts')->with('success', 'Gifts added to the field user\'s account and taken out of stock.');
     }
 
     private function findScoped(int $id): ?array
@@ -98,7 +99,7 @@ class Gifts extends BaseController
         return $g;
     }
 
-    /** Approve a field user's request: reserves stock and lets them hand it over. */
+    /** Approve a field user's request: the units leave the store and go into the user's account. */
     public function approve(int $id)
     {
         $db = db_connect();
@@ -110,7 +111,7 @@ class Gifts extends BaseController
         if ($qty < 1 || $qty > (int) $g['qty']) {
             return redirect()->back()->with('error', 'Approve between 1 and ' . $g['qty'] . ' units.');
         }
-        $err = GiftStock::allocate((int) $g['gift_item_id'], $qty, (int) $g['field_user_id'], (int) $g['doctor_id'], $id);
+        $err = GiftStock::allocate((int) $g['gift_item_id'], $qty, (int) $g['field_user_id'], $id);
         if ($err) {
             return redirect()->back()->with('error', $err);
         }
@@ -120,7 +121,7 @@ class Gifts extends BaseController
         ]);
         audit('gift', $id, 'approved', $qty < (int) $g['qty'] ? "approved $qty of {$g['qty']}" : null);
 
-        return redirect()->back()->with('success', 'Request approved. The field user can now hand it over.');
+        return redirect()->back()->with('success', 'Request approved. The gifts are now in the field user\'s account.');
     }
 
     public function reject(int $id)
@@ -136,22 +137,83 @@ class Gifts extends BaseController
         return redirect()->back()->with('success', 'Request rejected.');
     }
 
-    public function cancel(int $id)
+    /** Confirm that the units of a return are in hand: they go back into stock. */
+    public function receiveReturn(int $id)
     {
-        $db     = db_connect();
-        $g      = $this->findScoped($id);
-        $reason = trim((string) $this->request->getPost('reason'));
-        if (! $g || ! in_array($g['status'], ['requested', 'assigned'], true) || $reason === '') {
-            return redirect()->back()->with('error', 'Only open requests can be cancelled, with a reason.');
+        if (! $this->findReturn($id)) {
+            return redirect()->back()->with('error', 'Return not found.');
         }
-        $db->table('gift_requests')->where('id', $id)->update(['status' => 'cancelled', 'reason' => $reason, 'updated_at' => date('Y-m-d H:i:s')]);
-        if ($g['status'] === 'assigned') {
-            // Stock reserved for this request goes back to the store.
-            GiftStock::move((int) $g['gift_item_id'], 'returned', (int) $g['qty'], ['user' => (int) $g['field_user_id'], 'doctor' => (int) $g['doctor_id'], 'request' => $id, 'note' => 'Request cancelled: ' . $reason]);
+        if ($err = GiftStock::closeReturn($id, 'received')) {
+            return redirect()->back()->with('error', $err);
         }
-        audit('gift', $id, 'cancelled', $reason);
+        audit('gift_return', $id, 'received');
 
-        return redirect()->back()->with('success', 'Gift request cancelled' . ($g['status'] === 'assigned' ? ' and stock returned.' : '.'));
+        return redirect()->back()->with('success', 'Received back into stock.');
+    }
+
+    /** The admin did not get the units the field user said they were returning. */
+    public function declineReturn(int $id)
+    {
+        $reason = trim((string) $this->request->getPost('reason'));
+        if (! $this->findReturn($id) || $reason === '') {
+            return redirect()->back()->with('error', 'Give a reason for not accepting the return.');
+        }
+        if ($err = GiftStock::closeReturn($id, 'declined', $reason)) {
+            return redirect()->back()->with('error', $err);
+        }
+        audit('gift_return', $id, 'declined', $reason);
+
+        return redirect()->back()->with('success', 'Return not accepted. The gifts remain with the field user.');
+    }
+
+    /** Take units back from a user's account without waiting for them to send a return. */
+    public function takeBack()
+    {
+        $user = (int) $this->request->getPost('field_user_id');
+        $item = (int) $this->request->getPost('gift_item_id');
+        $qty  = (int) $this->request->getPost('qty');
+        $ids  = Hb::scopeUserIds(current_user());
+        if (! $user || ! $item || ($ids !== null && ! in_array($user, $ids, true))) {
+            return redirect()->back()->with('error', 'That field user is not in your team.');
+        }
+        if ($err = GiftStock::takeBack($user, $item, $qty, 'Received back by admin')) {
+            return redirect()->back()->with('error', $err);
+        }
+        audit('gift_item', $item, 'taken_back', "qty $qty from user $user");
+
+        return redirect()->back()->with('success', "$qty unit(s) received back into stock.");
+    }
+
+    private function findReturn(int $id): bool
+    {
+        $r   = db_connect()->table('gift_returns')->where('id', $id)->get()->getRowArray();
+        $ids = Hb::scopeUserIds(current_user());
+
+        return $r && ($ids === null || in_array((int) $r['field_user_id'], $ids, true));
+    }
+
+    /** Which doctor got which gift, from whom and when. */
+    public function history()
+    {
+        $db   = db_connect();
+        $g    = $this->request->getGet();
+        $rows = GiftStock::handovers(Hb::scopeUserIds(current_user()), $g);
+
+        $totals = [];
+        foreach ($rows as $r) {
+            $k = $r['doctor_id'] . '-' . $r['gift_item_id'];
+            $totals[$k] ??= ['doctor' => $r['doctor_name'], 'item' => $r['item_name'], 'qty' => 0, 'times' => 0, 'last' => $r['created_at']];
+            $totals[$k]['qty'] += (int) $r['qty'];
+            $totals[$k]['times']++;
+        }
+        usort($totals, static fn ($a, $b) => [$a['doctor'], $a['item']] <=> [$b['doctor'], $b['item']]);
+
+        return view('admin/gifts/history', [
+            'title'   => 'Gifts given to doctors', 'tab' => 'history', 'rows' => $rows, 'totals' => $totals, 'g' => $g,
+            'items'   => $db->table('gift_items')->orderBy('name')->get()->getResultArray(),
+            'users'   => $db->table('users')->select('id, name')->whereIn('role', ['field_user', 'manager'])->orderBy('name')->get()->getResultArray(),
+            'doctors' => $db->table('doctors')->select('id, name')->orderBy('name')->get()->getResultArray(),
+        ]);
     }
 
     // ---------------------------------------------------------------- stock
@@ -171,7 +233,7 @@ class Gifts extends BaseController
             'title'    => 'Gift stock',
             'tab'      => 'stock',
             'bal'      => $bal,
-            'holdings' => GiftStock::holdings($ids),
+            'holdings' => GiftStock::userStock($ids),
             'recent'   => $db->table('gift_stock_moves m')->select('m.*, i.name AS item_name')->join('gift_items i', 'i.id = m.gift_item_id')
                 ->whereIn('m.type', ['stock_in', 'written_off'])->orderBy('m.id', 'DESC')->limit(8)->get()->getResultArray(),
         ]);

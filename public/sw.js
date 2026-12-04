@@ -1,5 +1,5 @@
 /* Healthberry Track service worker: app-shell caching + offline fallback */
-const VERSION = 'hb-v3';
+const VERSION = 'hb-v4';
 const PAGES = 'hb-pages-v1'; // field app pages, kept so the app opens offline
 const SHELL = [
   '/offline.html',
@@ -7,7 +7,7 @@ const SHELL = [
   '/assets/css/brand.css',
   '/assets/css/app.css',
   '/assets/icons/icon-192.png',
-  '/assets/images/healthberry-logo.jpg'
+  '/assets/images/healthberry-logo.svg'
 ];
 
 self.addEventListener('install', (e) => {

@@ -17,7 +17,7 @@ class Team extends BaseController
         if (! $ids) {
             return [];
         }
-        return db_connect()->table('users')->select('id, name, role, mobile, is_active')->whereIn('id', $ids)->orderBy('is_active', 'DESC')->orderBy('name')->get()->getResultArray();
+        return db_connect()->table('users')->select('id, name, role, mobile, is_active, photo')->whereIn('id', $ids)->orderBy('is_active', 'DESC')->orderBy('name')->get()->getResultArray();
     }
 
     public function index()

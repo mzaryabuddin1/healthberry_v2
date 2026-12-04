@@ -3,6 +3,7 @@
 namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
+use App\Libraries\Hb;
 
 class Users extends BaseController
 {
@@ -103,12 +104,25 @@ class Users extends BaseController
             if (! $target || ! $this->canManage($target)) {
                 return redirect()->to('/admin/users')->with('error', 'Not allowed.');
             }
+        }
+        // Check the photo before saving anything, so a bad file does not leave a half-saved form.
+        [$photo, $photoError] = Hb::saveAvatar($this->request->getFile('photo'));
+        if ($photoError) {
+            return redirect()->back()->withInput()->with('errors', [$photoError]);
+        }
+
+        if ($id) {
             $db->table('users')->where('id', $id)->update($row);
             audit('user', $id, 'updated');
+            $userId = $id;
         } else {
             $row['created_at'] = date('Y-m-d H:i:s');
             $db->table('users')->insert($row);
-            audit('user', (int) $db->insertID(), 'created');
+            $userId = (int) $db->insertID();
+            audit('user', $userId, 'created');
+        }
+        if ($photo || ($id && ! empty($p['remove_photo']))) {
+            Hb::setUserPhoto($userId, $photo);
         }
         return redirect()->to('/admin/users')->with('success', 'User saved.');
     }

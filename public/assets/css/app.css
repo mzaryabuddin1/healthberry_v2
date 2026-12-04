@@ -60,9 +60,11 @@
 .sidebar-link.is-active i { color: var(--hb-primary); }
 
 /* ---------- Login ---------- */
-.hb-auth { min-height: 100vh; display:grid; place-items:center; padding: 24px 16px; background: radial-gradient(circle at 20% 0%, #e6f6ec 0, transparent 45%), radial-gradient(circle at 100% 100%, #eaf6e3 0, transparent 40%), rgb(var(--surface-body)); }
+/* dvh = the height actually visible on phones; 100vh also counts the area behind the browser bars and pushes the card down */
+.hb-auth { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; display:grid; place-content:center; justify-items:center; grid-template-columns: minmax(0, 1fr); padding: 24px 16px; background: radial-gradient(circle at 20% 0%, #e6f6ec 0, transparent 45%), radial-gradient(circle at 100% 100%, #eaf6e3 0, transparent 40%), rgb(var(--surface-body)); }
 .hb-auth-card { width: 100%; max-width: 400px; background: #fff; border-radius: 20px; padding: 28px 24px; box-shadow: 0 20px 50px rgba(33,170,91,.12); border: 1px solid #e6efe9; }
-.hb-auth-logo { display:block; width: 150px; margin: 0 auto 8px; }
+.hb-auth-logo { display:block; width: 210px; max-width: 100%; height: auto; margin: 0 auto 12px; }
+.hb-side-logo { display:block; width: 92px; max-width: 100%; height: auto; }
 
 /* ---------- Field user mobile PWA ---------- */
 body.hbf-app { background: #f3f6f4; margin: 0; }
@@ -151,6 +153,8 @@ form.hb-touched .hbf-field input:invalid, form.hb-touched .hbf-field select:inva
 .hb-team-avatar.role-manager { background:linear-gradient(180deg,#21aa5b,#0f6b36); }
 .hb-team-avatar.role-field_user { background:linear-gradient(180deg,#3b82f6,#1e3a8a); }
 .hb-team-avatar.role-sales_user { background:linear-gradient(180deg,#f59e0b,#b45309); }
+.hb-team-avatar { overflow:hidden; }
+.hb-team-avatar img { width:100%; height:100%; object-fit:cover; }
 .hb-team-card h3 { margin:0; font-size:15px; font-weight:700; text-transform:uppercase; letter-spacing:.3px; }
 .hb-team-card p { margin:4px 0 0; font-size:13px; color:rgb(var(--ink-500)); }
 .hb-team-card small { display:block; margin-top:4px; font-size:12px; color:rgb(var(--ink-500)); }
@@ -297,6 +301,7 @@ form.hb-touched .hbf-field input:invalid, form.hb-touched .hbf-field select:inva
 .hb-pmonth { display:flex; align-items:center; justify-content:center; gap:14px; margin-bottom:14px; font-size:16px; }
 .hb-pm-btn, .hbf-pm-btn { width:34px; height:34px; border-radius:50%; border:1px solid #d6dfd9; background:#fff; display:inline-flex; align-items:center; justify-content:center; text-decoration:none; color:#374151; font-size:20px; line-height:1; }
 .hb-pm-btn:hover, .hbf-pm-btn:hover { border-color:var(--hb-primary); color:var(--hb-primary); }
+.hb-pm-btn.is-off, .hbf-pm-btn.is-off { opacity:.35; pointer-events:none; }
 .hb-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
 .hbf-card.hb-kpi { padding:12px 14px; }
 .hb-kpi { display:flex; flex-direction:column; gap:2px; margin:0 !important; border-left:4px solid #d6dfd9 !important; }

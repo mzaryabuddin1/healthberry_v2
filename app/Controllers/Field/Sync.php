@@ -116,16 +116,17 @@ class Sync extends BaseController
         }
 
         $u    = $db->table('users')->select('team_id')->where('id', $me['id'])->get()->getRowArray();
-        $team = $u && $u['team_id'] ? $db->table('teams')->where('id', $u['team_id'])->get()->getRowArray() : null;
-        $dist = null;
-        if ($team && $team['lat'] !== null) {
-            if ($lat === null || $lng === null) {
-                return $this->reply(false, 'rejected', 'Your location was not captured, so attendance cannot be verified.');
-            }
-            $dist = distance_m($lat, $lng, (float) $team['lat'], (float) $team['lng']);
-            if ($dist > (int) $team['radius_m']) {
-                return $this->reply(false, 'rejected', 'Attendance rejected: you were ' . round($dist) . ' m from the team point (allowed ' . (int) $team['radius_m'] . ' m).');
-            }
+        $team = $u && $u['team_id'] ? $db->table('teams')->where('id', $u['team_id'])->where('is_active', 1)->get()->getRowArray() : null;
+        // Without an attendance point there is nothing to verify against, so attendance is not accepted.
+        if (! $team || $team['lat'] === null || $team['lng'] === null) {
+            return $this->reply(false, 'rejected', 'Your attendance point is not set. Ask the admin to add you to a team with an attendance point.');
+        }
+        if ($lat === null || $lng === null) {
+            return $this->reply(false, 'rejected', 'Your location was not captured, so attendance cannot be verified.');
+        }
+        $dist = distance_m($lat, $lng, (float) $team['lat'], (float) $team['lng']);
+        if ($dist > (int) $team['radius_m']) {
+            return $this->reply(false, 'rejected', 'Attendance rejected: you were ' . round($dist) . ' m from the team point (allowed ' . (int) $team['radius_m'] . ' m).');
         }
         $photo = Hb::saveImage($this->request->getFile('photo'), 'attendance');
         if (! $photo) {
@@ -134,7 +135,7 @@ class Sync extends BaseController
 
         $now = date('Y-m-d H:i:s');
         $db->table('attendance')->insert([
-            'user_id' => $me['id'], 'team_id' => $team['id'] ?? null, 'att_date' => $date, 'marked_at' => date('Y-m-d H:i:s', $ts),
+            'user_id' => $me['id'], 'team_id' => $team['id'], 'att_date' => $date, 'marked_at' => date('Y-m-d H:i:s', $ts),
             'lat' => $lat, 'lng' => $lng, 'distance_m' => $dist, 'photo' => $photo, 'client_uid' => $uid, 'synced_at' => $now, 'created_at' => $now,
         ]);
         audit('attendance', (int) $db->insertID(), 'marked');

@@ -24,7 +24,9 @@ class Attendance extends BaseController
             ->select('u.id, u.name, u.role, u.team_id, t.name AS team_name, t.radius_m, a.marked_at, a.distance_m, a.photo, a.synced_at')
             ->join('teams t', 't.id = u.team_id', 'left')
             ->join('attendance a', "a.user_id = u.id AND a.att_date = " . $db->escape($date), 'left', false)
-            ->whereIn('u.role', ['field_user', 'manager'])->where('u.is_active', 1);
+            ->whereIn('u.role', ['field_user', 'manager'])->where('u.is_active', 1)
+            // Leave out people whose account did not exist yet on that date.
+            ->groupStart()->where('u.created_at', null)->orWhere('u.created_at <=', $date . ' 23:59:59')->orWhere('a.marked_at IS NOT NULL', null, false)->groupEnd();
         if ($ids !== null) {
             $q->whereIn('u.id', $ids);
         }

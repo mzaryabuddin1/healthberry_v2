@@ -78,6 +78,7 @@ $on = static fn (string $h) => $h === 'field' ? $path === 'field' : str_starts_w
 <script src="<?= base_url('assets/vendor/sweetalert2/sweetalert2.all.min.js') ?>"></script>
 <script src="<?= asset_v('assets/js/hb-ajax.js') ?>"></script>
 <script src="<?= asset_v('assets/js/hb-field.js') ?>"></script>
+<script src="<?= asset_v('assets/js/hb-photo.js') ?>"></script>
 <?= $this->renderSection('scripts') ?>
 </body>
 </html>

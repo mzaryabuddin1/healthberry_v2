@@ -10,7 +10,7 @@
   <tbody>
   <?php foreach ($users as $u): ?>
     <tr>
-      <td><a href="<?= site_url('admin/users/' . $u['id'] . '/dashboard') ?>" style="color:inherit"><b><?= esc($u['name']) ?></b></a><div class="hb-sub"><?= esc($u['email']) ?></div></td>
+      <td><div style="display:flex;align-items:center;gap:10px"><?= user_avatar($u, 'width:36px;height:36px;margin:0;flex:none;font-size:13px') ?><div><a href="<?= site_url('admin/users/' . $u['id'] . '/dashboard') ?>" style="color:inherit"><b><?= esc($u['name']) ?></b></a><div class="hb-sub"><?= esc($u['email']) ?></div></div></div></td>
       <td><?= esc($u['login_id']) ?></td>
       <td><?= esc(role_label($u['role'])) ?></td>
       <td><?= esc($u['team_name'] ?? '-') ?></td>

@@ -111,11 +111,11 @@ class Reports extends BaseController
 
     private function r_gifts($db, $from, $to, $scope, $g): array
     {
-        $q = $db->table('gift_requests g')->select('d.name AS doc, i.name AS gift, g.qty, u.name AS u, g.status, g.given_at, g.given_qty, g.handover_note')
-            ->join('doctors d', 'd.id = g.doctor_id')->join('gift_items i', 'i.id = g.gift_item_id')->join('users u', 'u.id = g.field_user_id')
-            ->where('DATE(g.created_at) >=', $from)->where('DATE(g.created_at) <=', $to);
-        if ($scope !== null) $q->whereIn('g.field_user_id', $scope);
-        return [['Doctor', 'Gift', 'Qty requested', 'Field user', 'Status', 'Given at', 'Qty given', 'Note'], $q->orderBy('g.id', 'DESC')->get()->getResultArray()];
+        $q = $db->table('gift_stock_moves m')->select('m.created_at, d.name AS doc, i.name AS gift, m.qty, u.name AS u, m.note')
+            ->join('doctors d', 'd.id = m.doctor_id', 'left')->join('gift_items i', 'i.id = m.gift_item_id')->join('users u', 'u.id = m.field_user_id', 'left')
+            ->where('m.type', 'given')->where('DATE(m.created_at) >=', $from)->where('DATE(m.created_at) <=', $to);
+        if ($scope !== null) $q->whereIn('m.field_user_id', $scope);
+        return [['Given at', 'Doctor', 'Gift', 'Qty', 'Given by', 'Note'], $q->orderBy('m.id', 'DESC')->get()->getResultArray()];
     }
 
     private function r_approvals($db, $from, $to, $scope, $g): array

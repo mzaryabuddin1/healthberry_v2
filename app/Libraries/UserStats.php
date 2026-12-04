@@ -39,6 +39,12 @@ class UserStats
         return $days;
     }
 
+    /** Date (Y-m-d) an account was created, or null when unknown. */
+    public static function joinedOn(?string $createdAt): ?string
+    {
+        return $createdAt ? substr($createdAt, 0, 10) : null;
+    }
+
     /** Month helper: [from, to, label, prev, next] for "YYYY-MM". */
     public static function month(?string $m): array
     {
@@ -55,7 +61,11 @@ class UserStats
         $today  = date('Y-m-d');
         $upTo   = min($to, $today);
         $hol    = self::holidays($from, $to);
-        $work   = $from <= $upTo ? self::workingDays($from, $upTo, $hol) : [];
+        $user   = $db->table('users')->select('role, created_at')->where('id', $userId)->get()->getRowArray() ?? [];
+        // Nothing is expected of a user before the day the account was created.
+        $joined = self::joinedOn($user['created_at'] ?? null);
+        $start  = $joined ? max($from, $joined) : $from;
+        $work   = $start <= $upTo ? self::workingDays($start, $upTo, $hol) : [];
         $goal   = Hb::dailyTarget();
 
         // Attendance
@@ -64,7 +74,8 @@ class UserStats
             $att[$a['att_date']] = $a;
         }
         $presentWork = count(array_intersect($work, array_keys($att)));
-        $absent      = array_values(array_diff($work, array_keys($att)));
+        // Today is not over yet, so it is never listed as absent.
+        $absent      = array_values(array_filter(array_diff($work, array_keys($att)), static fn ($d) => $d < $today));
 
         // Calls = unique doctors with a valid (checked-in/completed) visit per day
         $calls = [];
@@ -98,10 +109,10 @@ class UserStats
             $enteredDaily[$r['d']] = (float) $r['amt'];
         }
 
-        $role = $db->table('users')->select('role')->where('id', $userId)->get()->getRowArray()['role'] ?? 'field_user';
+        $role = $user['role'] ?? 'field_user';
 
         return [
-            'from' => $from, 'to' => $to, 'goal' => $goal, 'holidays' => $hol,
+            'from' => $from, 'to' => $to, 'goal' => $goal, 'holidays' => $hol, 'joined' => $joined,
             'work_days' => count($work), 'present' => $presentWork, 'absent_days' => $absent, 'attendance' => $att,
             'attendance_pct' => $work ? round($presentWork / count($work) * 100) : null,
             'calls' => $calls, 'calls_total' => array_sum($calls), 'goal_days' => $goalDays,
@@ -110,7 +121,7 @@ class UserStats
             'sales_status' => $salesByStatus, 'approved_total' => array_sum($approvedDaily), 'entered_total' => array_sum($enteredDaily),
             'approved_daily' => $approvedDaily, 'entered_daily' => $enteredDaily,
             'targets' => Hb::targetProgress($userId, $role),
-            'gifts_given' => (int) ($db->table('gift_requests')->selectSum('given_qty', 'q')->where('field_user_id', $userId)->where('status', 'given')->where('DATE(given_at) >=', $from)->where('DATE(given_at) <=', $to)->get()->getRowArray()['q'] ?? 0),
+            'gifts_given' => (int) ($db->table('gift_stock_moves')->selectSum('qty', 'q')->where('field_user_id', $userId)->where('type', 'given')->where('DATE(created_at) >=', $from)->where('DATE(created_at) <=', $to)->get()->getRowArray()['q'] ?? 0),
         ];
     }
 

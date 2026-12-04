@@ -69,6 +69,7 @@ $photoRequired = $mob;   // on site: camera photos are mandatory for Field Users
 </div>
 <?php endif; ?>
 
+<?php $ringM = ($c['table'] ?? '') === 'doctors' ? (int) setting_val('geofence_radius_m', 150) : 0; // check-in radius ring: doctors only ?>
 <div class="hb-mapbox">
   <label class="hb-maplabel">Location on map <?= $req ?></label>
   <div class="hb-map-tools">
@@ -76,12 +77,12 @@ $photoRequired = $mob;   // on site: camera photos are mandatory for Field Users
     <button type="button" class="<?= $mob ? 'hbf-btn sm' : 'hb-btn hb-btn-outline' ?>" id="map_search_btn">Search</button>
     <button type="button" class="<?= $mob ? 'hbf-btn sm alt' : 'hb-btn hb-btn-outline' ?>" id="map_locate_btn">Use my location</button>
   </div>
-  <div id="map" class="hb-map" data-map data-lat="#lat" data-lng="#lng" data-icons="<?= base_url('assets/vendor/leaflet/images/') ?>" style="height:<?= $mob ? 280 : 380 ?>px"></div>
+  <div id="map" class="hb-map" data-map data-lat="#lat" data-lng="#lng"<?= $ringM ? ' data-radius-m="' . $ringM . '"' : '' ?> data-icons="<?= base_url('assets/vendor/leaflet/images/') ?>" style="height:<?= $mob ? 280 : 380 ?>px"></div>
   <div class="hb-latlng">
     <div class="<?= $ui ?>-field"><label for="lat">Latitude <?= $req ?></label><input class="<?= $ui ?>-input" id="lat" name="lat" inputmode="decimal" value="<?= esc($val('lat')) ?>" required></div>
     <div class="<?= $ui ?>-field"><label for="lng">Longitude <?= $req ?></label><input class="<?= $ui ?>-input" id="lng" name="lng" inputmode="decimal" value="<?= esc($val('lng')) ?>" required></div>
   </div>
-  <div class="hb-sub">Click anywhere on the map to place the pin, or drag the pin to adjust it. The check-in radius is measured from this point.</div>
+  <div class="hb-sub">Click anywhere on the map to place the pin, or drag the pin to adjust it. The check-in radius is measured from this point<?= $ringM ? ' (green circle, ' . $ringM . ' m)' : '' ?>.</div>
 </div>
 
 <div class="<?= $mob ? '' : 'hb-form-grid' ?>" style="margin-top:14px">

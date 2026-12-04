@@ -37,6 +37,20 @@ if (! function_exists('current_user')) {
     }
 }
 
+if (! function_exists('user_avatar')) {
+    /** Round avatar of a user: the profile photo, or initials on the role colour. $u needs name, role and photo. */
+    function user_avatar(array $u, string $style = ''): string
+    {
+        $parts    = preg_split('/\s+/', trim((string) ($u['name'] ?? '')));
+        $initials = mb_strtoupper(mb_substr($parts[0] ?? '', 0, 1) . (count($parts) > 1 ? mb_substr(end($parts), 0, 1) : ''));
+        $inner    = ! empty($u['photo'])
+            ? '<img src="' . esc(base_url($u['photo']), 'attr') . '" alt="' . esc($u['name'] ?? '', 'attr') . '" loading="lazy">'
+            : '<span>' . esc($initials) . '</span>';
+
+        return '<div class="hb-team-avatar role-' . esc($u['role'] ?? '', 'attr') . '" style="' . esc($style, 'attr') . '">' . $inner . '</div>';
+    }
+}
+
 if (! function_exists('has_role')) {
     function has_role(string ...$roles): bool
     {
@@ -57,9 +71,9 @@ if (! function_exists('status_badge')) {
     {
         $status = (string) $status;
         $map = [
-            'success' => ['active', 'approved', 'completed', 'verified', 'given', 'planned', 'checked_in'],
-            'warning' => ['pending_approval', 'manager_review', 'super_admin_review', 'submitted', 'requested', 'assigned', 'draft'],
-            'danger'  => ['rejected', 'returned', 'missed', 'cancelled', 'not_given', 'inactive'],
+            'success' => ['active', 'approved', 'completed', 'verified', 'given', 'issued', 'planned', 'checked_in'],
+            'warning' => ['pending_approval', 'manager_review', 'super_admin_review', 'submitted', 'requested', 'assigned', 'waiting', 'draft'],
+            'danger'  => ['rejected', 'returned', 'missed', 'cancelled', 'not_given', 'not_accepted', 'inactive'],
         ];
         $tone = 'ink';
         foreach ($map as $t => $list) {

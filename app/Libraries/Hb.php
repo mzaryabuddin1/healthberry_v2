@@ -189,6 +189,51 @@ class Hb
         return ['uploads/' . $dir . '/' . $name, null];
     }
 
+    /**
+     * Save a profile photo as a 400x400 JPEG in public/uploads/avatars.
+     * Returns [path|null, error|null]: no file chosen => [null, null].
+     */
+    public static function saveAvatar($file): array
+    {
+        if (! $file || $file->getError() === UPLOAD_ERR_NO_FILE) {
+            return [null, null];
+        }
+        if (! $file->isValid() || $file->hasMoved()) {
+            return [null, 'The photo could not be uploaded. It may be too large.'];
+        }
+        if (! in_array($file->getMimeType(), ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            return [null, 'The photo must be a JPG, PNG or WebP image.'];
+        }
+        $size = @getimagesize($file->getTempName());
+        if (! $size || $file->getSize() > 8 * 1048576 || $size[0] * $size[1] > 40_000_000) {
+            return [null, 'The photo is too large (max 8 MB).'];
+        }
+        if (! is_dir(FCPATH . 'uploads/avatars')) {
+            mkdir(FCPATH . 'uploads/avatars', 0775, true);
+        }
+        $path = 'uploads/avatars/' . bin2hex(random_bytes(16)) . '.jpg';
+        try {
+            \Config\Services::image('gd', null, false)->withFile($file->getTempName())
+                ->reorient(true)->fit(400, 400, 'center')->convert(IMAGETYPE_JPEG)->save(FCPATH . $path, 85);
+        } catch (\Throwable $e) {
+            log_message('error', 'Avatar upload failed: ' . $e->getMessage());
+            return [null, 'The photo could not be read. Try another image.'];
+        }
+        return [$path, null];
+    }
+
+    /** Set (or clear, with null) a user's profile photo and delete the file it replaces. */
+    public static function setUserPhoto(int $userId, ?string $path): void
+    {
+        $db  = self::db();
+        $old = $db->table('users')->select('photo')->where('id', $userId)->get()->getRowArray()['photo'] ?? null;
+        $db->table('users')->where('id', $userId)->update(['photo' => $path, 'updated_at' => date('Y-m-d H:i:s')]);
+        if ($old && $old !== $path && str_starts_with($old, 'uploads/avatars/') && is_file(FCPATH . $old)) {
+            unlink(FCPATH . $old);
+        }
+        audit('user', $userId, $path ? 'photo_changed' : 'photo_removed');
+    }
+
     /** Label for the party (doctor or chemist) of a visit/invoice row. */
     public static function partyName(array $row): string
     {

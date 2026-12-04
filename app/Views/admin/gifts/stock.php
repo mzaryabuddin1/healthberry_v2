@@ -64,14 +64,18 @@ $types = ['stock_in' => 'Stock added', 'written_off' => 'Written off'];
   </table></div>
 </div>
 
-<div class="hb-grid hb-grid-2">
-  <div class="hb-card hb-card-flush">
-    <div class="hb-card-head"><h2>Gifts held by field users</h2></div>
+<div class="hb-card hb-card-flush" style="margin-bottom:16px" id="user-stock">
+    <div class="hb-card-head"><h2>Gift stock of each field user</h2></div>
     <div class="hb-table-wrap"><table class="hb-table">
-      <thead><tr><th>Field user</th><th>Gift</th><th>Holding</th></tr></thead>
+      <thead><tr><th>Field user</th><th>Gift</th><th>Received</th><th>Given to doctors</th><th>Returned</th><th>Still holding</th><th>Take back</th></tr></thead>
       <tbody>
-      <?php foreach ($holdings as $h): ?><tr><td><?= esc($h['user_name']) ?></td><td><?= esc($h['item_name']) ?></td><td><b><?= (int) $h['holding'] ?></b></td></tr><?php endforeach; ?>
-      <?php if (! $holdings): ?><tr><td colspan="3" class="hb-empty">Nobody is holding gifts right now.</td></tr><?php endif; ?>
+      <?php foreach ($holdings as $h): $free = max(0, (int) $h['holding'] - (int) $h['waiting']); ?><tr><td><a href="<?= site_url('admin/gifts/history?user=' . $h['field_user_id'] . '&item=' . $h['item_id']) ?>" style="color:inherit" title="See which doctors got them"><b><?= esc($h['user_name']) ?></b></a></td><td><?= esc($h['item_name']) ?></td>
+        <td><?= (int) $h['received'] ?></td><td><?= (int) $h['given'] ?></td><td><?= (int) $h['returned'] ?></td>
+        <td><span class="hb-badge <?= (int) $h['holding'] > 0 ? 'hb-badge-warning' : 'hb-badge-success' ?>"><?= (int) $h['holding'] ?></span><?= (int) $h['waiting'] ? ' <span class="hb-sub">' . (int) $h['waiting'] . ' waiting to be confirmed</span>' : '' ?></td>
+        <td><?php if ($free > 0): ?><form method="post" class="hb-actions" data-confirm="Have you received these gifts back from the field user?" action="<?= site_url('admin/gifts/take-back') ?>"><?= csrf_field() ?>
+          <input type="hidden" name="field_user_id" value="<?= (int) $h['field_user_id'] ?>"><input type="hidden" name="gift_item_id" value="<?= (int) $h['item_id'] ?>">
+          <input class="hb-input" type="number" name="qty" min="1" max="<?= $free ?>" value="<?= $free ?>" title="Quantity received back" style="min-height:32px;width:70px"><button class="hb-btn hb-btn-outline hb-btn-sm">Received back</button></form><?php endif; ?></td></tr><?php endforeach; ?>
+      <?php if (! $holdings): ?><tr><td colspan="7" class="hb-empty">No gifts have been issued to field users yet.</td></tr><?php endif; ?>
       </tbody>
     </table></div>
   </div>
@@ -86,7 +90,6 @@ $types = ['stock_in' => 'Stock added', 'written_off' => 'Written off'];
       </tbody>
     </table></div>
   </div>
-</div>
 <script>
 (function () {
   var sel = document.getElementById('stockItem'), nw = document.getElementById('stockNew');

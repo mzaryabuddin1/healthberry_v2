@@ -1,7 +1,7 @@
 <?= $this->extend('layouts/admin') ?>
 <?= $this->section('content') ?>
 <div class="hb-card hb-profile">
-  <div class="hb-team-avatar role-<?= esc($u['role'], 'attr') ?>" style="width:64px;height:64px;margin:0;flex:none"><span><?= esc(strtoupper(mb_substr($u['name'], 0, 1))) ?></span></div>
+  <?= user_avatar($u, 'width:64px;height:64px;margin:0;flex:none;font-size:22px') ?>
   <div style="flex:1;min-width:200px">
     <h2 style="font-size:20px;font-weight:700;margin:0"><?= esc($u['name']) ?> <?= status_badge($u['is_active'] ? 'active' : 'inactive') ?></h2>
     <div class="hb-sub"><?= esc(role_label($u['role'])) ?><?= $u['team_name'] ? ' · Team ' . esc($u['team_name']) : '' ?><?= $u['manager_name'] ? ' · Manager ' . esc($u['manager_name']) : '' ?><?= $u['mobile'] ? ' · ' . esc($u['mobile']) : '' ?></div>

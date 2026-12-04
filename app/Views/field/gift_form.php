@@ -2,10 +2,6 @@
 <?= $this->section('content') ?>
 <form class="hbf-card" method="post" action="<?= site_url('field/gifts') ?>" novalidate>
   <?= csrf_field() ?>
-  <div class="hbf-field"><label>Doctor *</label>
-    <select name="doctor_id" required><option value="">Select doctor</option>
-      <?php foreach ($doctors as $d): ?><option value="<?= $d['id'] ?>" <?= (string) old('doctor_id') === (string) $d['id'] ? 'selected' : '' ?>><?= esc($d['name']) ?><?= $d['area'] ? ' – ' . esc($d['area']) : '' ?></option><?php endforeach; ?>
-    </select></div>
   <div class="hbf-field"><label>Gift *</label>
     <select name="gift_item_id" id="giftItem" required><option value="">Select gift</option>
       <?php foreach ($items as $i): $n = (int) ($stock[(int) $i['id']] ?? 0); ?>
@@ -15,9 +11,9 @@
     <div class="hbf-muted" id="stockHint" style="margin-top:4px"></div></div>
   <div class="hbf-field"><label>Quantity *</label><input type="number" min="1" name="qty" value="<?= esc(old('qty', 1)) ?>" required inputmode="numeric"></div>
   <div class="hbf-field"><label>Needed by</label><input type="date" name="expected_date" min="<?= date('Y-m-d') ?>" value="<?= esc(old('expected_date')) ?>"></div>
-  <div class="hbf-field"><label>Why do you need it? (optional)</label><textarea class="hbf-textarea" name="note" rows="2" placeholder="e.g. Doctor's clinic anniversary"><?= esc(old('note')) ?></textarea></div>
+  <div class="hbf-field"><label>Why do you need it? (optional)</label><textarea class="hbf-textarea" name="note" rows="2" placeholder="e.g. For this week's visits"><?= esc(old('note')) ?></textarea></div>
   <button class="hbf-btn">Send request</button>
-  <p class="hbf-muted" style="text-align:center;margin:10px 0 0">An admin must approve it before you can hand it over.</p>
+  <p class="hbf-muted" style="text-align:center;margin:10px 0 0">Once approved, the gifts are added to your account.</p>
 </form>
 <script>
 (function () {

@@ -29,7 +29,7 @@ class Home extends BaseController
             'goal'    => Hb::dailyTarget(),
             'invPending' => $db->table('invoices')->where('field_user_id', $me['id'])->whereIn('status', ['submitted', 'verified'])->countAllResults(),
             'invReturned' => $db->table('invoices')->where('field_user_id', $me['id'])->where('status', 'returned')->countAllResults(),
-            'gifts'   => $db->table('gift_requests')->where('field_user_id', $me['id'])->where('status', 'assigned')->countAllResults(),
+            'gifts'   => array_sum(array_column(\App\Libraries\GiftStock::userStock([(int) $me['id']]), 'holding')),
             'targets' => Hb::targetProgress($me['id'], $me['role']),
         ]);
     }

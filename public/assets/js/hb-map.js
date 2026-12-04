@@ -21,11 +21,11 @@
 
   var marker = null;
 
-  // Optional radius ring (data-radius="#selector"): shows the allowed area around the pin.
+  // Optional radius ring showing the allowed area around the pin; it always moves with the pin.
+  // data-radius="#selector" reads an editable field, data-radius-m="150" is a fixed number of metres.
   var radIn = el.dataset.radius ? document.querySelector(el.dataset.radius) : null, ring = null;
   function drawRing(latlng) {
-    if (!radIn) return;
-    var r = parseFloat(radIn.value);
+    var r = parseFloat(radIn ? radIn.value : el.dataset.radiusM);
     if (ring) { map.removeLayer(ring); ring = null; }
     if (latlng && r > 0) ring = L.circle(latlng, { radius: r, weight: 2, color: '#21aa5b', fillColor: '#21aa5b', fillOpacity: .12, interactive: false }).addTo(map);
   }
@@ -44,6 +44,7 @@
     } else {
       marker.setLatLng(latlng);
     }
+    marker.off('drag').on('drag', function () { if (ring) ring.setLatLng(marker.getLatLng()); });
     write(latlng);
     if (zoom) map.setView(latlng, zoom);
   }
@@ -67,7 +68,7 @@
   }
 
   // Use my location: button under the search box + a crosshair control on the map
-  var accuracy = null, locating = false;
+  var locating = false;
   var locateBtn = document.getElementById('map_locate_btn');
 
   function setLocating(on) {
@@ -85,8 +86,6 @@
       setLocating(false);
       var ll = L.latLng(p.coords.latitude, p.coords.longitude);
       place(ll, 17);
-      if (accuracy) map.removeLayer(accuracy);
-      accuracy = L.circle(ll, { radius: p.coords.accuracy || 0, weight: 1, color: '#21aa5b', fillOpacity: .12 }).addTo(map);
       toast('success', 'Location set (±' + Math.round(p.coords.accuracy || 0) + ' m)');
     }
     function fail(err) {

@@ -31,8 +31,12 @@ class Dashboard extends BaseController
                 ->join('users u', 'u.id = i.field_user_id', 'left')
                 ->join('doctors d', 'd.id = i.doctor_id', 'left')
                 ->join('chemists c', 'c.id = i.chemist_id', 'left')
-                ->where('i.status', 'submitted')->orderBy('i.id', 'ASC')->limit(10)->get()->getResultArray();
-            return view('admin/dashboard', $this->withTeam($data));
+                ->where('i.status !=', 'draft')
+                // Waiting for verification first (oldest first), then the rest, newest first.
+                ->orderBy("i.status = 'submitted'", 'DESC', false)
+                ->orderBy("CASE WHEN i.status = 'submitted' THEN i.id ELSE -i.id END", 'ASC', false)
+                ->limit(10)->get()->getResultArray();
+            return view('admin/dashboard', $data);
         }
 
         $data['stats'] = [
@@ -77,7 +81,7 @@ class Dashboard extends BaseController
     private function teamPage(int $page): array
     {
         $ids = Hb::scopeUserIds(current_user());
-        $q   = db_connect()->table('users')->select('id, name, role, mobile, is_active');
+        $q   = db_connect()->table('users')->select('id, name, role, mobile, is_active, photo');
         if ($ids !== null) {
             $q->whereIn('id', $ids);
         }

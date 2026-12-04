@@ -10,10 +10,15 @@ $routes->get('login', 'Auth::login');
 $routes->post('login', 'Auth::attempt');
 $routes->get('logout', 'Auth::logout');
 
+// ---- Own profile photo (any signed-in user)
+$routes->get('profile', 'Profile::index', ['filter' => 'auth']);
+$routes->post('profile/photo', 'Profile::photo', ['filter' => 'auth']);
+$routes->post('profile/photo/remove', 'Profile::removePhoto', ['filter' => 'auth']);
+
 // ---- Back office (Super Admin / Manager / Sales User)
 $routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Admin'], static function (RouteCollection $r) {
     $r->get('/', 'Dashboard::index', ['filter' => 'role:super_admin,manager,sales_user']);
-    $r->get('team', 'Dashboard::team', ['filter' => 'role:super_admin,manager,sales_user']);
+    $r->get('team', 'Dashboard::team', ['filter' => 'role:super_admin,manager']);
     $r->get('charts', 'Charts::data', ['filter' => 'role:super_admin,manager']);
 
     // Super Admin only: teams, holidays, rules, merge doctors
@@ -96,9 +101,12 @@ $routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Adm
         $r->post('gifts/stock/write-off', 'Gifts::writeOff');
         $r->post('gifts/items/(:num)/toggle', 'Gifts::toggleItem/$1');
         $r->get('gifts/log', 'Gifts::log');
+        $r->get('gifts/history', 'Gifts::history');
+        $r->post('gifts/returns/(:num)/receive', 'Gifts::receiveReturn/$1');
+        $r->post('gifts/returns/(:num)/decline', 'Gifts::declineReturn/$1');
+        $r->post('gifts/take-back', 'Gifts::takeBack');
         $r->post('gifts/(:num)/approve', 'Gifts::approve/$1');
         $r->post('gifts/(:num)/reject', 'Gifts::reject/$1');
-        $r->post('gifts/(:num)/cancel', 'Gifts::cancel/$1');
 
         // Reports
         $r->get('reports', 'Reports::index');
@@ -127,7 +135,9 @@ $routes->group('field', ['filter' => ['auth', 'role:field_user,manager'], 'names
     $r->get('gifts', 'Gifts::index');
     $r->get('gifts/new', 'Gifts::form');
     $r->post('gifts', 'Gifts::request');
-    $r->post('gifts/(:num)/handover', 'Gifts::handover/$1');
+    $r->post('gifts/give', 'Gifts::give');
+    $r->post('gifts/return', 'Gifts::sendBack');
+    $r->post('gifts/returns/(:num)/withdraw', 'Gifts::withdrawReturn/$1');
     $r->post('gifts/(:num)/cancel', 'Gifts::cancel/$1');
 
     $r->get('sync/plan', 'Sync::plan');

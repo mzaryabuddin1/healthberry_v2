@@ -44,8 +44,8 @@ $isActive = static function (string $href) use ($path): bool {
   class="dashboard-scrollbar fixed inset-y-0 left-0 z-40 flex w-sidebar -translate-x-full flex-col border-r border-surface-line bg-surface-card text-ink-700 lg:translate-x-0"
   aria-label="Primary navigation">
   <div class="sidebar-header relative flex items-center gap-2 p-3">
-    <a href="<?= site_url(home_for_role($role)) ?>" class="ws-switch flex flex-1 items-center gap-2 rounded-base px-2 py-1.5" aria-label="Healthberry Track">
-      <img src="<?= base_url('assets/images/healthberry-logo.jpg') ?>" alt="Health Berry" class="h-12 w-auto" style="mix-blend-mode:multiply">
+    <a href="<?= site_url(home_for_role($role)) ?>" class="ws-switch flex flex-1 items-center justify-center rounded-base px-2 py-1.5" aria-label="Healthberry Track">
+      <img src="<?= asset_v('assets/images/healthberry-logo.svg') ?>" alt="Health Berry Pharmaceutical" class="hb-side-logo">
     </a>
     <button type="button" data-sidebar-toggle class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-base text-ink-400 hover:bg-surface-muted lg:hidden" aria-label="Close sidebar">
       <i data-lucide="x" class="h-5 w-5"></i>
@@ -80,6 +80,9 @@ $isActive = static function (string $href) use ($path): bool {
         <span class="block text-[14px] font-semibold text-ink-900"><?= esc($user['name']) ?></span>
         <span class="block text-[12px] text-ink-400"><?= esc(role_label($role)) ?></span>
       </span>
+      <a href="<?= site_url('profile') ?>" title="My photo" aria-label="My photo" style="flex:none;text-decoration:none">
+        <?= user_avatar($user + ['photo' => db_connect()->table('users')->select('photo')->where('id', $user['id'])->get()->getRowArray()['photo'] ?? null], 'width:38px;height:38px;margin:0;font-size:14px') ?>
+      </a>
       <a href="<?= site_url('logout') ?>" data-logout class="hb-btn hb-btn-outline hb-btn-sm"><i data-lucide="log-out" class="h-4 w-4"></i> Logout</a>
     </div>
   </header>
@@ -93,6 +96,7 @@ $isActive = static function (string $href) use ($path): bool {
 </div>
 <script src="<?= base_url('assets/vendor/sweetalert2/sweetalert2.all.min.js') ?>"></script>
 <script src="<?= asset_v('assets/js/hb-ajax.js') ?>"></script>
+<script src="<?= asset_v('assets/js/hb-photo.js') ?>"></script>
 <?= $this->renderSection('scripts') ?>
 </body>
 </html>

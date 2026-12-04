@@ -1,8 +1,8 @@
 <?= $this->extend('layouts/field') ?>
 <?= $this->section('content') ?>
 <div class="hbf-card" style="text-align:center">
-  <img src="<?= base_url('assets/images/healthberry-logo.jpg') ?>" alt="Health Berry" style="width:120px;margin:0 auto">
-  <h3 style="margin-top:6px"><?= esc($user['name']) ?></h3>
+  <?= view('partials/my_photo', ['u' => $user, 'ui' => 'hbf']) ?>
+  <h3 style="margin-top:10px"><?= esc($user['name']) ?></h3>
   <div class="hbf-muted"><?= esc(role_label($user['role'])) ?> · <?= esc($user['login_id']) ?></div>
   <?php if ($user['mobile']): ?><div class="hbf-muted"><?= esc($user['mobile']) ?></div><?php endif; ?>
 </div>

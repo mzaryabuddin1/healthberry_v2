@@ -67,7 +67,7 @@ class Charts extends BaseController
         $vstat = $this->in($q, 'assigned_to')->get()->getResultArray();
 
         // ---- Attendance: % of expected people present per working day; today by team
-        $q      = $db->table('users')->select('id, team_id')->whereIn('role', ['field_user', 'manager'])->where('is_active', 1);
+        $q      = $db->table('users')->select('id, team_id, created_at')->whereIn('role', ['field_user', 'manager'])->where('is_active', 1);
         $people = $this->in($q, 'id')->get()->getResultArray();
         $pid    = array_map('intval', array_column($people, 'id'));
         $hol    = UserStats::holidays($d0, $today);
@@ -79,9 +79,11 @@ class Charts extends BaseController
             }
         }
         $attPct = [];
+        $joined = array_map(static fn ($pe) => UserStats::joinedOn($pe['created_at']), $people);
         foreach ($days as $d => $row) {
             $off      = isset($hol[$d]) || UserStats::isWeeklyOff($d);
-            $attPct[] = $off || ! $pid ? null : round($row['present'] / count($pid) * 100);
+            $expected = count(array_filter($joined, static fn ($j) => $j === null || $j <= $d)); // accounts that existed that day
+            $attPct[] = $off || ! $expected ? null : min(100, round($row['present'] / $expected * 100));
         }
         $byTeam = [];
         if ($pid) {
@@ -106,7 +108,7 @@ class Charts extends BaseController
         }
         $dstat  = $db->table('doctors')->select('status, COUNT(*) AS c')->where('merged_into', null)->groupBy('status')->get()->getResultArray();
         $cities = $db->table('doctors')->select('city, COUNT(*) AS c')->where('status', 'active')->where('city IS NOT NULL', null, false)->where('city !=', '')->groupBy('city')->orderBy('c', 'DESC')->limit(8)->get()->getResultArray();
-        $gq     = $db->table('gift_requests g')->select('i.name, SUM(g.given_qty) AS q')->join('gift_items i', 'i.id = g.gift_item_id')->where('g.status', 'given')->where('g.given_at >=', date('Y-m-d', strtotime('-90 days')))->groupBy('g.gift_item_id')->orderBy('q', 'DESC')->limit(8);
+        $gq     = $db->table('gift_stock_moves g')->select('i.name, SUM(g.qty) AS q')->join('gift_items i', 'i.id = g.gift_item_id')->where('g.type', 'given')->where('g.created_at >=', date('Y-m-d', strtotime('-90 days')))->groupBy('g.gift_item_id')->orderBy('q', 'DESC')->limit(8);
         $gifts  = $this->in($gq, 'g.field_user_id')->get()->getResultArray();
 
         return $this->response->setJSON([

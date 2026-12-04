@@ -9,13 +9,46 @@ class Gifts extends BaseController
 {
     public function index()
     {
-        $rows = db_connect()->table('gift_requests g')
-            ->select('g.*, d.name AS doctor_name, i.name AS gift_name')
-            ->join('doctors d', 'd.id = g.doctor_id', 'left')->join('gift_items i', 'i.id = g.gift_item_id', 'left')
-            ->where('g.field_user_id', current_user()['id'])
-            ->orderBy("FIELD(g.status,'assigned','requested','given','not_given','rejected','cancelled')", '', false)->orderBy('g.id', 'DESC')->limit(100)->get()->getResultArray();
+        $me = (int) current_user()['id'];
 
-        return view('field/gifts', ['title' => 'My gifts', 'back' => 'field/more', 'rows' => $rows]);
+        $requests = db_connect()->table('gift_requests g')->select('g.*, i.name AS gift_name')
+            ->join('gift_items i', 'i.id = g.gift_item_id', 'left')->where('g.field_user_id', $me)
+            ->orderBy('g.id', 'DESC')->limit(30)->get()->getResultArray();
+
+        return view('field/gifts', [
+            'title'    => 'My gifts', 'back' => 'field/more',
+            'stock'    => GiftStock::userStock([$me]),
+            'doctors'  => $this->plannedDoctors($me),
+            'returns'  => GiftStock::returns([$me], ['waiting', 'declined'], 10),
+            'requests' => $requests,
+            'history'  => GiftStock::handovers([$me], [], 30),
+        ]);
+    }
+
+    /**
+     * Doctors in the user's visit plan (approved plans from the last 30 days onwards), today's first,
+     * then upcoming, then past. One entry per doctor.
+     */
+    private function plannedDoctors(int $userId): array
+    {
+        $today = date('Y-m-d');
+        $rows  = db_connect()->table('visits v')->select('v.id AS visit_id, v.visit_date, v.status, d.id, d.name, d.area')
+            ->join('doctors d', 'd.id = v.doctor_id')
+            ->where('v.assigned_to', $userId)->where('v.target_type', 'doctor')->where('d.status', 'active')
+            ->whereIn('v.status', ['planned', 'checked_in', 'completed'])
+            ->where('v.visit_date >=', date('Y-m-d', strtotime('-30 days')))
+            ->get()->getResultArray();
+
+        // today (0), upcoming soonest first (1), past latest first (2)
+        $rank = static fn ($r) => $r['visit_date'] === $today ? [0, 0] : ($r['visit_date'] > $today ? [1, strtotime($r['visit_date'])] : [2, -strtotime($r['visit_date'])]);
+        usort($rows, static fn ($a, $b) => [$rank($a), $a['name']] <=> [$rank($b), $b['name']]);
+
+        $out = [];
+        foreach ($rows as $r) {
+            $out[(int) $r['id']] ??= $r;
+        }
+
+        return $out;
     }
 
     public function form()
@@ -24,30 +57,25 @@ class Gifts extends BaseController
 
         return view('field/gift_form', [
             'title'   => 'Request a gift', 'back' => 'field/gifts',
-            'doctors' => $db->table('doctors')->select('id, name, area')->where('status', 'active')->orderBy('name')->get()->getResultArray(),
             'items'   => $db->table('gift_items')->where('is_active', 1)->orderBy('name')->get()->getResultArray(),
             'stock'   => GiftStock::availableMap(),
         ]);
     }
 
-    /** Field user asks for a gift for one of their doctors; an admin approves it. */
+    /** Field user asks for gifts for their own bag; an admin approves it. */
     public function request()
     {
         $db = db_connect();
         $me = current_user();
         $p  = $this->request->getPost();
 
-        $doctor = (int) ($p['doctor_id'] ?? 0);
-        $item   = (int) ($p['gift_item_id'] ?? 0);
-        $qty    = (int) ($p['qty'] ?? 0);
-        if (! $doctor || ! $item || $qty < 1) {
-            return redirect()->back()->withInput()->with('error', 'Choose a doctor, a gift and a quantity.');
+        $item = (int) ($p['gift_item_id'] ?? 0);
+        $qty  = (int) ($p['qty'] ?? 0);
+        if (! $item || $qty < 1) {
+            return redirect()->back()->withInput()->with('error', 'Choose a gift and a quantity.');
         }
         if ($qty > 1000) {
             return redirect()->back()->withInput()->with('error', 'That quantity is too large.');
-        }
-        if (! $db->table('doctors')->where('id', $doctor)->where('status', 'active')->countAllResults()) {
-            return redirect()->back()->withInput()->with('error', 'Choose an active doctor.');
         }
         if (! $db->table('gift_items')->where('id', $item)->where('is_active', 1)->countAllResults()) {
             return redirect()->back()->withInput()->with('error', 'That gift is not available.');
@@ -59,13 +87,13 @@ class Gifts extends BaseController
 
         $now = date('Y-m-d H:i:s');
         $db->table('gift_requests')->insert([
-            'doctor_id' => $doctor, 'field_user_id' => $me['id'], 'gift_item_id' => $item, 'qty' => $qty,
+            'field_user_id' => $me['id'], 'gift_item_id' => $item, 'qty' => $qty,
             'expected_date' => $date ?: null, 'request_note' => trim((string) ($p['note'] ?? '')) ?: null,
             'status' => 'requested', 'requested_by' => $me['id'], 'created_at' => $now, 'updated_at' => $now,
         ]);
         audit('gift', (int) $db->insertID(), 'requested');
 
-        return redirect()->to('/field/gifts')->with('success', 'Request sent. You can give the gift once it is approved.');
+        return redirect()->to('/field/gifts')->with('success', 'Request sent. The gifts show in your account once approved.');
     }
 
     public function cancel(int $id)
@@ -81,57 +109,59 @@ class Gifts extends BaseController
         return redirect()->back()->with('success', 'Request cancelled.');
     }
 
-    /** Only approved ('assigned') gifts can be handed over. Updates the stock ledger. */
-    public function handover(int $id)
+    /** Give gifts from the bag to a doctor in the visit plan. */
+    public function give()
     {
-        $db = db_connect();
-        $me = current_user();
-        $g  = $db->table('gift_requests')->where('id', $id)->where('field_user_id', $me['id'])->get()->getRowArray();
-        if (! $g) {
-            return redirect()->back()->with('error', 'Gift request not found.');
+        $me     = (int) current_user()['id'];
+        $p      = $this->request->getPost();
+        $item   = (int) ($p['gift_item_id'] ?? 0);
+        $doctor = (int) ($p['doctor_id'] ?? 0);
+        $qty    = (int) ($p['qty'] ?? 0);
+        if (! $item || ! $doctor || $qty < 1) {
+            return redirect()->back()->withInput()->with('error', 'Choose a gift, a doctor and a quantity.');
         }
-        if ($g['status'] === 'requested') {
-            return redirect()->back()->with('error', 'This request is still waiting for approval.');
+        if (! isset($this->plannedDoctors($me)[$doctor])) {
+            return redirect()->back()->withInput()->with('error', 'Choose a doctor from your visit plan.');
         }
-        if ($g['status'] !== 'assigned') {
-            return redirect()->back()->with('error', 'This gift request is not open.');
+        // Link the gift to the latest valid call on this doctor, if there is one.
+        $visit = db_connect()->table('visits')->where('assigned_to', $me)->where('doctor_id', $doctor)->whereIn('status', ['checked_in', 'completed'])
+            ->orderBy('visit_date', 'DESC')->orderBy('id', 'DESC')->get()->getRowArray();
+        if ($err = GiftStock::give($me, $item, $doctor, $qty, trim((string) ($p['note'] ?? '')), $visit ? (int) $visit['id'] : null)) {
+            return redirect()->back()->withInput()->with('error', $err);
         }
-        $p   = $this->request->getPost();
-        $now = date('Y-m-d H:i:s');
-        $ctx = ['user' => $me['id'], 'doctor' => (int) $g['doctor_id'], 'request' => $id];
+        audit('gift_item', $item, 'given', "qty $qty to doctor $doctor");
+        $left = GiftStock::bag($me, $item)['holding'];
 
-        if (($p['do'] ?? '') === 'not_given') {
-            $reason = trim((string) ($p['reason'] ?? ''));
-            if ($reason === '') {
-                return redirect()->back()->with('error', 'Please give a reason.');
-            }
-            $db->table('gift_requests')->where('id', $id)->update(['status' => 'not_given', 'reason' => $reason, 'updated_at' => $now]);
-            GiftStock::move((int) $g['gift_item_id'], 'returned', (int) $g['qty'], $ctx + ['note' => 'Not given: ' . $reason]);
-            audit('gift', $id, 'not_given', $reason);
+        return redirect()->to('/field/gifts')->with('success', "Handover of $qty recorded. $left left with you.");
+    }
 
-            return redirect()->back()->with('success', 'Marked as not given. The gifts went back to stock.');
+    /** Send units back to the admin; they stay with the field user until the admin confirms. */
+    public function sendBack()
+    {
+        $p    = $this->request->getPost();
+        $item = (int) ($p['gift_item_id'] ?? 0);
+        $qty  = (int) ($p['qty'] ?? 0);
+        if (! $item || $qty < 1) {
+            return redirect()->back()->withInput()->with('error', 'Choose a gift and a quantity.');
         }
+        if ($err = GiftStock::askReturn((int) current_user()['id'], $item, $qty, trim((string) ($p['note'] ?? '')))) {
+            return redirect()->back()->withInput()->with('error', $err);
+        }
+        audit('gift_item', $item, 'return_requested', "qty $qty");
 
-        $qty = (int) ($p['given_qty'] ?? 0);
-        if ($qty < 1) {
-            return redirect()->back()->with('error', 'Enter the quantity handed over.');
-        }
-        if ($qty > (int) $g['qty']) {
-            return redirect()->back()->with('error', 'You were approved for only ' . $g['qty'] . ' unit(s).');
-        }
-        // Link the gift entry to the doctor's visit (latest valid call)
-        $visit = $db->table('visits')->where('assigned_to', $me['id'])->where('doctor_id', $g['doctor_id'])->whereIn('status', ['checked_in', 'completed'])->orderBy('visit_date', 'DESC')->orderBy('id', 'DESC')->get()->getRowArray();
-        $note  = trim((string) ($p['note'] ?? ''));
-        $db->table('gift_requests')->where('id', $id)->update([
-            'status' => 'given', 'given_at' => $now, 'given_qty' => $qty, 'handover_note' => $note,
-            'visit_id' => $visit['id'] ?? null, 'updated_at' => $now,
-        ]);
-        GiftStock::move((int) $g['gift_item_id'], 'given', $qty, $ctx + ['note' => $note]);
-        if ($qty < (int) $g['qty']) {
-            GiftStock::move((int) $g['gift_item_id'], 'returned', (int) $g['qty'] - $qty, $ctx + ['note' => 'Unused part of the approved quantity']);
-        }
-        audit('gift', $id, 'given');
+        return redirect()->to('/field/gifts')->with('success', 'Return sent. Hand the gifts to the admin, who will confirm them.');
+    }
 
-        return redirect()->back()->with('success', 'Gift handover recorded.');
+    public function withdrawReturn(int $id)
+    {
+        if (! db_connect()->table('gift_returns')->where('id', $id)->where('field_user_id', current_user()['id'])->countAllResults()) {
+            return redirect()->back()->with('error', 'Return not found.');
+        }
+        if ($err = GiftStock::closeReturn($id, 'withdrawn')) {
+            return redirect()->back()->with('error', $err);
+        }
+        audit('gift_return', $id, 'withdrawn');
+
+        return redirect()->back()->with('success', 'Return withdrawn.');
     }
 }

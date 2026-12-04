@@ -18,17 +18,17 @@
 
 <?php if ($role === 'sales_user'): ?>
   <div class="hb-card hb-card-flush">
-    <div class="hb-card-head"><h2>Verification queue</h2><a class="hb-btn hb-btn-outline hb-btn-sm" href="<?= site_url('admin/invoices') ?>">View all</a></div>
+    <div class="hb-card-head"><h2>Invoices</h2><a class="hb-btn hb-btn-outline hb-btn-sm" href="<?= site_url('admin/invoices') ?>">View all</a></div>
     <div class="hb-table-wrap">
       <table class="hb-table">
-        <thead><tr><th>Invoice</th><th>Field user</th><th>Party</th><th>Total</th><th></th></tr></thead>
+        <thead><tr><th>Invoice</th><th>Field user</th><th>Party</th><th>Total</th><th>Status</th><th></th></tr></thead>
         <tbody>
-        <?php foreach ($queue as $i): ?>
+        <?php foreach ($queue as $i): $waiting = $i['status'] === 'submitted'; ?>
           <tr><td>#<?= esc($i['invoice_no'] ?: $i['id']) ?></td><td><?= esc($i['field_name']) ?></td>
-            <td><?= esc($i['doctor_name'] ?? $i['chemist_name'] ?? '-') ?></td><td><?= money($i['total']) ?></td>
-            <td><a class="hb-btn hb-btn-primary hb-btn-sm" href="<?= site_url('admin/invoices/' . $i['id']) ?>">Review</a></td></tr>
+            <td><?= esc($i['doctor_name'] ?? $i['chemist_name'] ?? '-') ?></td><td><?= money($i['total']) ?></td><td><?= status_badge($i['status']) ?></td>
+            <td><a class="hb-btn hb-btn-sm <?= $waiting ? 'hb-btn-primary' : 'hb-btn-outline' ?>" href="<?= site_url('admin/invoices/' . $i['id']) ?>"><?= $waiting ? 'Review' : 'Open' ?></a></td></tr>
         <?php endforeach; ?>
-        <?php if (! $queue): ?><tr><td colspan="5" class="hb-empty">Nothing waiting for verification.</td></tr><?php endif; ?>
+        <?php if (! $queue): ?><tr><td colspan="6" class="hb-empty">No invoices yet.</td></tr><?php endif; ?>
         </tbody>
       </table>
     </div>
@@ -91,6 +91,7 @@
 </div>
 <?php endif; ?>
 
+<?php if ($role !== 'sales_user'): ?>
 <h2 style="font-size:18px;font-weight:700;margin:28px 0 14px">Our team</h2>
 <div class="hb-team-grid" id="teamGrid"><?= $team_html ?></div>
 <div class="hb-team-end" id="teamSentinel" data-url="<?= site_url('admin/team') ?>" data-more="<?= $team_more ? 1 : 0 ?>">
@@ -117,6 +118,7 @@
   if (more) io.observe(end);
 })();
 </script>
+<?php endif; ?>
 
 <?= $this->endSection() ?>
 <?= $this->section('scripts') ?>

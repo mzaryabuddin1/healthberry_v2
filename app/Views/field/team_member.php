@@ -1,7 +1,7 @@
 <?= $this->extend('layouts/field') ?>
 <?= $this->section('content') ?>
 <div class="hbf-card" style="display:flex;align-items:center;gap:12px">
-  <div class="hb-team-avatar role-<?= esc($u['role'], 'attr') ?>" style="width:52px;height:52px;margin:0;flex:none"><span><?= esc(strtoupper(mb_substr($u['name'], 0, 1))) ?></span></div>
+  <?= user_avatar($u, 'width:52px;height:52px;margin:0;flex:none;font-size:18px') ?>
   <div style="flex:1"><h3><?= esc($u['name']) ?></h3><div class="hbf-muted"><?= esc(role_label($u['role'])) ?><?= $u['mobile'] ? ' · ' . esc($u['mobile']) : '' ?></div></div>
   <?php if ($u['mobile']): ?><a class="hbf-btn sm alt" href="tel:<?= esc($u['mobile'], 'attr') ?>">Call</a><?php endif; ?>
 </div>

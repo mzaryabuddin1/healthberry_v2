@@ -119,9 +119,18 @@
     });
     if (results && results.auth) toast('info', 'Session expired. Sign in again - your saved items are kept.');
   }
+  /** A new attempt replaces earlier rejected ones for the same thing (attendance, or the same visit). Rejected sales are kept. */
+  function dropRejected(it) {
+    return outAll().then(function (l) {
+      var old = l.filter(function (i) {
+        return i.failed && i.type === it.type && (it.type === 'attendance' || (it.type === 'punch' && i.fields.visit_id === it.fields.visit_id));
+      });
+      return Promise.all(old.map(function (i) { return outDel(i.uid); }));
+    });
+  }
   function enqueue(it) {
     it.uid = uuid(); it.user = UID; it.captured_ms = it.captured_ms || Date.now();
-    return outPut(it).then(function () { badge(); document.dispatchEvent(new CustomEvent('hbf:synced', { detail: [] })); return sync(); }).then(function (res) {
+    return dropRejected(it).then(function () { return outPut(it); }).then(function () { badge(); document.dispatchEvent(new CustomEvent('hbf:synced', { detail: [] })); return sync(); }).then(function (res) {
       var mine = (res || []).filter(function (x) { return x.item.uid === it.uid; });
       if (!mine.length) toast('success', navigator.onLine ? 'Saved. Syncing...' : 'Saved on this device. It will upload when you are online.');
       announce(res);
@@ -209,57 +218,73 @@
   function done() { if (window.Swal && Swal.isVisible()) Swal.close(); }
 
   // ---------- attendance state ----------
+  /** Today's attendance still waiting to upload. A rejected one does not count. */
+  function queuedAttendance(items) {
+    return (items || []).filter(function (i) { return i.type === 'attendance' && !i.failed && ymd(i.captured_ms) === ymd(Date.now()); })[0];
+  }
   function attendanceDone(items) {
     if (plan && plan.attendance && plan.attendance.marked && plan.today === ymd(Date.now())) return true;
-    return (items || []).some(function (i) { return i.type === 'attendance' && ymd(i.captured_ms) === ymd(Date.now()); });
+    return !!queuedAttendance(items);
   }
+  /** Attendance needs a team with a point on the map to check the location against. */
+  function hasPoint() { return !!(plan && plan.team && plan.team.lat != null && plan.team.lng != null); }
+  var NO_POINT = 'Your attendance point is not set. Ask the admin to add you to a team with an attendance point.';
 
   // =====================================================  PAGE: attendance
   function pageAttendance(root) {
     function draw(items) {
       if (!plan) { root.innerHTML = '<div class="hbf-card hbf-muted" style="text-align:center">Connect to the internet once so your team location can be loaded.</div>'; return; }
-      var t = plan.team, marked = attendanceDone(items), queued = items.some(function (i) { return i.type === 'attendance' && !i.failed; });
-      var failed = items.filter(function (i) { return i.type === 'attendance' && i.failed; })[0];
+      var t = plan.team, marked = attendanceDone(items), local = queuedAttendance(items);
+      var rejected = items.filter(function (i) { return i.type === 'attendance' && i.failed; });
       var h = '';
       if (plan.holiday) h += '<div class="hbf-note wait" style="margin-bottom:10px">Today is a holiday: ' + esc(plan.holiday) + '</div>';
       h += '<div class="hbf-card" style="text-align:center">';
       if (marked) {
         var at = plan.attendance.marked_at ? new Date(plan.attendance.marked_at.replace(' ', 'T')).getTime() : null;
-        var local = items.filter(function (i) { return i.type === 'attendance'; })[0];
         h += '<div class="hbf-bigok">&#10003;</div><h3>Attendance marked</h3><div class="hbf-muted">' + esc(new Date().toDateString()) + (at ? ' · ' + hhmm(at) : local ? ' · ' + hhmm(local.captured_ms) : '') + '</div>';
-        if (queued) h += '<div class="hbf-note wait">Saved on this device. It will upload automatically when you are online.</div>';
+        if (local) h += '<div class="hbf-note wait">' + (navigator.onLine ? 'Uploading. Waiting for the server to confirm.' : 'Saved on this device. It will upload automatically when you are online.') + '</div>';
+      } else if (!hasPoint()) {
+        h += '<h3>Attendance not available</h3><div class="hbf-note bad">' + NO_POINT + '</div>';
       } else {
         h += '<h3>Mark today\'s attendance</h3>';
-        if (t && t.lat != null) h += '<div class="hbf-muted" style="margin:6px 0">Go to <b>' + esc(t.label || t.name) + '</b> (' + esc(t.name) + ') and mark attendance within <b>' + t.radius_m + ' m</b>.</div>' +
+        h += '<div class="hbf-muted" style="margin:6px 0">Go to <b>' + esc(t.label || t.name) + '</b> (' + esc(t.name) + ') and mark attendance within <b>' + t.radius_m + ' m</b>.</div>' +
           '<div id="attDist" class="hbf-distpill">Checking your distance...</div>';
-        else h += '<div class="hbf-muted" style="margin:6px 0">' + (t ? 'Your team has no attendance point set, so you can mark from anywhere.' : 'You are not in a team yet. You can still mark attendance.') + '</div>';
         h += '<button class="hbf-btn" id="attGo" style="margin-top:10px">' + 'Mark today\'s attendance' + '</button><div class="hbf-muted" style="margin-top:8px">A selfie will be taken and saved with the time and your location.</div>';
-        if (failed) h += '<div class="hbf-note bad">Last attempt was not accepted: ' + esc(failed.error) + '</div>';
       }
+      rejected.forEach(function (f) {
+        h += '<div class="hbf-note bad">Attempt on ' + esc(new Date(f.captured_ms).toDateString()) + ' at ' + hhmm(f.captured_ms) + ' was not accepted: ' + esc(f.error) + ' <button class="hbf-link" data-dismiss="' + f.uid + '">Dismiss</button></div>';
+      });
       h += '</div>';
       root.innerHTML = h;
       var go = $('#attGo', root); if (go) go.onclick = mark;
-      if (!marked && t && t.lat != null) watchDist(t);
+      if (!marked && hasPoint()) { watchDist(); showDist(); }
     }
-    var watching = false;
-    function watchDist(t) {
+    var watching = false, here = null;
+    // Always measured against the latest plan, so a moved team point or new radius shows straight away.
+    function showDist() {
+      var el = $('#attDist'), t = plan && plan.team; if (!el || !here || !t || t.lat == null) return;
+      var d = dist(here.lat, here.lng, t.lat, t.lng), ok = d <= t.radius_m;
+      el.className = 'hbf-distpill ' + (ok ? 'ok' : 'far');
+      el.textContent = ok ? 'You are inside the area (' + fmtDist(d) + ' from the point)' : fmtDist(d) + ' away - get within ' + t.radius_m + ' m';
+    }
+    function watchDist() {
       if (watching || !navigator.geolocation) return; watching = true;
-      navigator.geolocation.watchPosition(function (p) {
-        var el = $('#attDist'); if (!el) return;
-        var d = dist(p.coords.latitude, p.coords.longitude, t.lat, t.lng), ok = d <= t.radius_m;
-        el.className = 'hbf-distpill ' + (ok ? 'ok' : 'far');
-        el.textContent = ok ? 'You are inside the area (' + fmtDist(d) + ' from the point)' : fmtDist(d) + ' away - get within ' + t.radius_m + ' m';
-      }, function () { var el = $('#attDist'); if (el) el.textContent = 'Location unavailable. Allow location access.'; }, { enableHighAccuracy: true, maximumAge: 5000 });
+      navigator.geolocation.watchPosition(function (p) { here = { lat: p.coords.latitude, lng: p.coords.longitude }; showDist(); },
+        function () { var el = $('#attDist'); if (el) el.textContent = 'Location unavailable. Allow location access.'; }, { enableHighAccuracy: true, maximumAge: 5000 });
     }
+    root.addEventListener('click', function (e) {
+      var x = e.target.closest('[data-dismiss]'); if (x) outDel(x.getAttribute('data-dismiss')).then(function () { badge(); refresh(); });
+    });
     function mark() {
-      var t = plan && plan.team;
       working('Getting your location...');
-      position().then(function (pos) {
+      // Check against the server's current team point, not only the copy saved on the device (waits at most 5 s).
+      var latest = Promise.race([refreshPlan(), new Promise(function (r) { setTimeout(r, 5000); })]);
+      Promise.all([position(), latest]).then(function (got) {
+        var pos = got[0], t = plan && plan.team;
         done();
-        if (t && t.lat != null) {
-          var d = dist(pos.lat, pos.lng, t.lat, t.lng);
-          if (d > t.radius_m) throw { msg: 'You are ' + fmtDist(d) + ' from the team point. Move within ' + t.radius_m + ' m to mark attendance.' };
-        }
+        if (!hasPoint()) { refresh(); throw { msg: NO_POINT }; }
+        var d = dist(pos.lat, pos.lng, t.lat, t.lng);
+        if (d > t.radius_m) throw { msg: 'You are ' + fmtDist(d) + ' from the team point. Move within ' + t.radius_m + ' m to mark attendance.' };
         return capture('user', 'Take a selfie for attendance').then(function (blob) { return { pos: pos, blob: blob }; });
       }).then(function (d) {
         return enqueue({ type: 'attendance', label: 'Attendance', lat: d.pos.lat, lng: d.pos.lng, photo: d.blob, fields: {} });
@@ -278,7 +303,7 @@
     function recentFor(v, items) {
       var gap = (plan.settings.gap_min || 10) * 60000, now = Date.now(), last = 0;
       (plan.recent || []).forEach(function (r) { if (r.type === v.type && r.id === v.party_id) last = Math.max(last, r.at); });
-      items.forEach(function (i) { if (i.type === 'punch' && i.fields && +i.fields.party_id === v.party_id && i.fields.ptype === v.type) last = Math.max(last, i.captured_ms); });
+      items.forEach(function (i) { if (i.type === 'punch' && !i.failed && i.fields && +i.fields.party_id === v.party_id && i.fields.ptype === v.type) last = Math.max(last, i.captured_ms); });
       return last && now - last < gap ? last : 0;
     }
     function badgeFor(v, q) {
@@ -335,12 +360,11 @@
     function askResult(name) {
       return Swal.fire({
         title: name, confirmButtonText: 'Take photo', confirmButtonColor: '#21aa5b', showCancelButton: true,
-        html: '<div style="text-align:left"><label style="font-weight:700;font-size:13px">Result</label><select id="swRes" class="swal2-select" style="margin:4px 0 10px;width:100%">' +
+        html: '<div style="text-align:left"><label style="font-weight:700;font-size:13px">Result (optional)</label><select id="swRes" class="swal2-select" style="margin:4px 0 10px;width:100%">' +
           '<option value="">Select result</option><option>Met doctor - interested</option><option>Met doctor - follow-up needed</option><option>Order booked</option><option>Doctor not available</option><option>Other</option></select>' +
           '<label style="font-weight:700;font-size:13px">Notes (optional)</label><textarea id="swNotes" class="swal2-textarea" style="margin:4px 0 0;width:100%" rows="2"></textarea></div>',
         preConfirm: function () {
-          var r = $('#swRes').value; if (!r) { Swal.showValidationMessage('Please select a result'); return false; }
-          return { result: r, notes: $('#swNotes').value.trim() };
+          return { result: $('#swRes').value, notes: $('#swNotes').value.trim() };
         }
       }).then(function (r) { if (!r.isConfirmed) throw { cancel: true }; return r.value; });
     }
@@ -451,7 +475,7 @@
       if (!plan) { root.innerHTML = ''; return; }
       var att = attendanceDone(items), q = items.filter(function (i) { return !i.failed; }).length;
       root.innerHTML = '<a class="hbf-card hbf-attcard ' + (att ? 'ok' : 'todo') + '" href="' + BASE + 'field/attendance"><div class="ico">' + (att ? '&#10003;' : '&#128247;') + '</div><div style="flex:1"><b>' + (att ? 'Attendance marked' : 'Mark today\'s attendance') + '</b><div class="hbf-muted">' +
-        (plan.holiday ? 'Holiday: ' + esc(plan.holiday) : att ? 'You can now mark your visits.' : 'Selfie + location at your team point.') + '</div></div>' + (q ? '<span class="hb-badge hb-badge-warning">' + q + ' waiting</span>' : '') + '</a>';
+        (plan.holiday ? 'Holiday: ' + esc(plan.holiday) : att ? 'You can now mark your visits.' : hasPoint() ? 'Selfie + location at your team point.' : 'Attendance point not set. Ask the admin.') + '</div></div>' + (q ? '<span class="hb-badge hb-badge-warning">' + q + ' waiting</span>' : '') + '</a>';
     }
     function refresh() { outAll().then(draw); }
     loadPlan().then(function () { refresh(); return refreshPlan(); }).then(refresh);

@@ -1,7 +1,7 @@
 <?= $this->extend('layouts/admin') ?>
 <?= $this->section('content') ?>
 <div class="hb-toolbar">
-  <div class="hb-sub">A user belongs to one team. Each team has an attendance point on the map and a radius: members mark attendance there once a day with a selfie.
+  <div class="hb-sub">A user belongs to one team. Each team has an attendance point on the map and a radius: members mark attendance there once a day with a selfie. Without an attendance point (or a team) a user cannot mark attendance.
     <?php if ($unassigned): ?><b><?= (int) $unassigned ?></b> active field user(s)/manager(s) are not in any team yet.<?php endif; ?></div>
   <a class="hb-btn hb-btn-primary" href="<?= site_url('admin/teams/new') ?>"><i data-lucide="plus" class="h-4 w-4"></i> New team</a>
 </div>

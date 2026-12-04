@@ -60,10 +60,11 @@ class Invoices extends BaseController
         if ($status) {
             $q->where('i.status', $status);
         } elseif ($me['role'] === 'sales_user') {
-            $q->where('i.status', 'submitted');
+            // Everything stays listed after a decision; the ones still waiting for verification come first.
+            $q->orderBy("i.status = 'submitted'", 'DESC', false);
         }
         return view('admin/invoices/index', [
-            'title' => $me['role'] === 'sales_user' ? 'Verification queue' : 'Invoices',
+            'title' => 'Invoices',
             'rows'  => $q->orderBy('i.id', 'DESC')->limit(300)->get()->getResultArray(),
             'status' => $status, 'me' => $me,
         ]);

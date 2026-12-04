@@ -16,8 +16,7 @@
 <div class="hb-auth">
   <form class="hb-auth-card" method="post" action="<?= site_url('login') ?>" autocomplete="on">
     <?= csrf_field() ?>
-    <img class="hb-auth-logo" src="<?= base_url('assets/images/healthberry-logo.jpg') ?>" alt="Health Berry Pharmaceutical">
-    <h1 style="text-align:center;font-size:20px;font-weight:700;margin:0 0 2px;color:#383838">Healthberry Track</h1>
+    <img class="hb-auth-logo" src="<?= asset_v('assets/images/healthberry-logo.svg') ?>" alt="Health Berry Pharmaceutical">
     <p class="hb-sub" style="text-align:center;margin:0 0 20px">Sign in to continue</p>
 
     <?php if (session()->getFlashdata('error')): ?><div class="hb-flash hb-flash-error"><?= esc(session()->getFlashdata('error')) ?></div><?php endif; ?>
