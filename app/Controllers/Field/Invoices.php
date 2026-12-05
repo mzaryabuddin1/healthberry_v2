@@ -78,8 +78,11 @@ class Invoices extends BaseController
             if (! $v) {
                 return redirect()->to('/field/visits')->with('error', 'Invoices can only be created for a checked-in visit.');
             }
+            $street = ($v['target_type'] ?? '') === 'chemist';
             $db->table('invoices')->insert([
-                'visit_id' => $v['id'], 'field_user_id' => $me['id'], 'doctor_id' => $v['doctor_id'], 'chemist_id' => $v['chemist_id'],
+                'visit_id' => $v['id'], 'field_user_id' => $me['id'],
+                'doctor_id' => $street ? null : $v['doctor_id'], 'chemist_id' => $street ? $v['chemist_id'] : null,
+                'sale_type' => $street ? 'street' : 'doctor',
                 'status' => 'draft', 'total' => 0, 'created_at' => $now, 'updated_at' => $now,
             ]);
             $id  = (int) $db->insertID();

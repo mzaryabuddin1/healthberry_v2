@@ -6,7 +6,8 @@
     <select name="assigned_to" required><?php foreach ($users as $u): ?><option value="<?= $u['id'] ?>" <?= (int) $sel === (int) $u['id'] ? 'selected' : '' ?>><?= esc($u['name']) ?></option><?php endforeach; ?></select></div>
   <div class="hbf-field"><label>Visit date</label><input type="date" name="visit_date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" required></div>
   <div class="hbf-field"><label>Visit</label>
-    <div class="hbf-seg" style="margin:0"><a data-t="doctor" class="on">Doctors</a><a data-t="chemist">Chemists</a></div>
+    <div class="hbf-seg" style="margin:0"><a data-t="doctor" class="on">Doctors</a><a data-t="chemist">Street chemists</a></div>
+    <p class="hbf-muted" style="margin:8px 0 0">A visit is a doctor or a street chemist, not both. Street sales are not linked to a doctor.</p>
     <input type="hidden" name="target_type" value="doctor"></div>
   <div class="hbf-field"><input type="search" id="pf" placeholder="Search by name or area" autocomplete="off"></div>
   <div class="hb-sub" style="margin-bottom:6px"><span id="cnt">0</span> selected</div>

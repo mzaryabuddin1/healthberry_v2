@@ -391,3 +391,14 @@ button.hb-cal-d.pick { cursor:pointer; } button.hb-cal-d.pick:hover { border-col
 .hb-chartbox { height:auto; min-height:240px; }
 .hb-chartbox .apexcharts-canvas { margin:0 auto; }
 @media (max-width:520px) { .hb-fc .fc-daygrid-event { font-size:9px; padding:0 2px; margin:1px; } .hb-fc .fc-toolbar { flex-wrap:wrap; gap:6px; } }
+
+.hb-bell { position:relative; display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:10px; border:1px solid rgb(var(--surface-line)); color:rgb(var(--ink-700)); text-decoration:none; background:#fff; }
+.hb-bell:hover { background:rgb(var(--surface-muted)); }
+.hb-bell .dot, .hbf-bell .dot { position:absolute; top:-5px; right:-5px; min-width:18px; height:18px; padding:0 4px; border-radius:99px; background:#d12626; color:#fff; font-size:11px; font-weight:700; display:grid; place-items:center; line-height:1; }
+.hbf-bell { margin-left:auto; position:relative; display:inline-flex; width:36px; height:36px; align-items:center; justify-content:center; border-radius:50%; background:rgba(255,255,255,.18); color:#fff; text-decoration:none; flex:none; }
+.hbf-bell .dot { top:-2px; right:-2px; }
+.hb-note { display:block; padding:14px 18px; text-decoration:none; color:inherit; border-top:1px solid rgb(var(--surface-line)); }
+.hb-note:first-child { border-top:0; }
+.hb-note.is-new { background:#f3fbf6; }
+.hb-note-title { font-weight:700; margin-bottom:2px; }
+.hb-note:hover { background:rgba(33,170,91,.06); }

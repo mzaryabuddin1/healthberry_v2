@@ -133,6 +133,21 @@ class PartySpec
         return mb_substr(implode(',', $seen), 0, 255);
     }
 
+    /**
+     * Chemist chosen on the doctor form.
+     * null = none, -1 = the posted id is not a real chemist.
+     */
+    public static function chemistId(array $post): ?int
+    {
+        $id = (int) ($post['chemist_id'] ?? 0);
+        if ($id < 1) {
+            return null;
+        }
+        $ok = db_connect()->table('chemists')->where('id', $id)->countAllResults();
+
+        return $ok ? $id : -1;
+    }
+
     /** Product ids posted from the doctor form (existing products only). */
     public static function productIds(array $post): array
     {

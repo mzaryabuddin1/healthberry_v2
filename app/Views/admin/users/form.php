@@ -9,6 +9,15 @@
     <div class="hb-field"><label>Login ID <span class="req">*</span></label><input class="hb-input" name="login_id" value="<?= esc($v('login_id')) ?>" required autocapitalize="none"></div>
     <div class="hb-field"><label>Mobile</label><input class="hb-input" name="mobile" value="<?= esc($v('mobile')) ?>"></div>
     <div class="hb-field"><label>Email</label><input class="hb-input" type="email" name="email" value="<?= esc($v('email')) ?>"></div>
+    <div class="hb-field"><label>City</label>
+      <select class="hb-select" name="city">
+        <option value="">Select city</option>
+        <?php $curCity = (string) $v('city'); $cityFound = false; ?>
+        <?php foreach (city_options() as $prov => $cs): ?><optgroup label="<?= esc($prov) ?>"><?php foreach ($cs as $cn): if ($cn === $curCity) $cityFound = true; ?><option value="<?= esc($cn) ?>" <?= $cn === $curCity ? 'selected' : '' ?>><?= esc($cn) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?>
+        <?php if ($curCity !== '' && ! $cityFound): ?><option value="<?= esc($curCity) ?>" selected><?= esc($curCity) ?></option><?php endif; ?>
+      </select>
+      <div class="hb-sub">Used to filter reports for this city.</div>
+    </div>
     <?php if ($me['role'] === 'super_admin'): ?>
     <div class="hb-field"><label>Role</label>
       <select class="hb-select" name="role">
@@ -20,8 +29,14 @@
       </select></div>
     <?php endif; ?>
     <div class="hb-field"><label><?= $u ? 'New password (leave blank to keep)' : 'Password <span class="req">*</span>' ?></label><input class="hb-input" type="password" name="password" <?= $u ? '' : 'required' ?> autocomplete="new-password"></div>
+    <?php if ($me['role'] === 'super_admin'): ?>
     <div class="hb-field"><label>Status</label>
-      <label style="display:flex;gap:8px;align-items:center;font-weight:500;min-height:42px"><input type="checkbox" name="is_active" value="1" <?= ($u['is_active'] ?? 1) ? 'checked' : '' ?>> Active</label></div>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:500;min-height:42px"><input type="checkbox" name="is_active" value="1" <?= ($u['is_active'] ?? 1) ? 'checked' : '' ?>> Active</label>
+      <?php if ($u && ($u['approval_status'] ?? 'live') !== 'live'): ?><div class="hb-sub">Checking Active and saving approves this request.</div><?php endif; ?>
+    </div>
+    <?php elseif (! $u): ?>
+    <div class="hb-field" style="grid-column:1/-1"><div class="hb-flash hb-flash-success" style="margin:0">This person cannot sign in until Super Admin approves the request. You will get a notification when they decide.</div></div>
+    <?php endif; ?>
     <div class="hb-field" style="grid-column:1/-1"><label>Photo</label>
       <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
         <?php if ($u): ?><?= user_avatar($u, 'width:64px;height:64px;margin:0;flex:none;font-size:22px') ?><?php endif; ?>
@@ -31,6 +46,6 @@
       <div class="hb-sub">Shown on the team dashboard and progress pages. JPG, PNG or WebP.</div>
     </div>
   </div>
-  <div class="hb-actions"><button class="hb-btn hb-btn-primary">Save user</button><a class="hb-btn hb-btn-outline" href="<?= site_url('admin/users') ?>">Cancel</a></div>
+  <div class="hb-actions"><button class="hb-btn hb-btn-primary"><?= ($me['role'] === 'manager' && ! $u) ? 'Send for approval' : 'Save user' ?></button><a class="hb-btn hb-btn-outline" href="<?= site_url('admin/users') ?>">Cancel</a></div>
 </form>
 <?= $this->endSection() ?>

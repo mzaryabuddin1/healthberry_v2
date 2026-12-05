@@ -40,6 +40,7 @@ $on = static fn (string $h) => $h === 'field' ? $path === 'field' : str_starts_w
       <img src="<?= base_url('assets/icons/icon-192.png') ?>" alt="" width="34" height="34" style="border-radius:10px;background:#fff">
     <?php endif; ?>
     <h1><?= esc($title ?? 'Healthberry Track') ?></h1>
+    <?= view('partials/notify_bell', ['variant' => 'field']) ?>
     <span id="hbfSync" class="hbf-syncbadge" style="display:none"></span>
   </header>
 

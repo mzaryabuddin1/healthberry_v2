@@ -411,15 +411,16 @@
     }
     function partyOptions(k, q) {
       var list = (k === 'chemist' ? plan.chemists : plan.doctors); q = (q || '').toLowerCase();
-      return '<option value="">Select ' + k + '</option>' + list.filter(function (d) { return !q || (d.name + ' ' + (d.area || '')).toLowerCase().indexOf(q) > -1 || d.id === preset; }).slice(0, 400)
+      return '<option value="">Select ' + (k === 'chemist' ? 'chemist' : 'doctor') + '</option>' + list.filter(function (d) { return !q || (d.name + ' ' + (d.area || '')).toLowerCase().indexOf(q) > -1 || d.id === preset; }).slice(0, 400)
         .map(function (d) { return '<option value="' + d.id + '"' + (d.id === preset ? ' selected' : '') + '>' + esc(d.name) + (d.area ? ' - ' + esc(d.area) : '') + '</option>'; }).join('');
     }
     function build() {
       if (!plan) { root.innerHTML = '<div class="hbf-card hbf-muted" style="text-align:center">Connect to the internet once to download doctors and products.</div>'; return; }
       root.innerHTML = '<form id="saleForm" novalidate data-noajax>' +
-        '<div class="hbf-card"><div class="hbf-seg" style="margin-bottom:10px"><a data-k="doctor" class="' + (kind === 'doctor' ? 'on' : '') + '">Doctor</a><a data-k="chemist" class="' + (kind === 'chemist' ? 'on' : '') + '">Chemist</a></div>' +
+        '<div class="hbf-card"><div class="hbf-seg" style="margin-bottom:10px"><a data-k="doctor" class="' + (kind === 'doctor' ? 'on' : '') + '">Doctor sale</a><a data-k="chemist" class="' + (kind === 'chemist' ? 'on' : '') + '">Street sale</a></div>' +
+        '<p class="hbf-note ok" id="saleNote" style="margin:0 0 10px">' + saleNote() + '</p>' +
         '<div class="hbf-field"><input type="search" id="pFilter" placeholder="Search by name or area" autocomplete="off"></div>' +
-        '<div class="hbf-field" style="margin:0"><select id="pSel">' + partyOptions(kind) + '</select></div></div>' +
+        '<div class="hbf-field" style="margin:0"><label id="pLabel">' + (kind === 'chemist' ? 'Chemist' : 'Doctor') + '</label><select id="pSel">' + partyOptions(kind) + '</select></div></div>' +
         '<div id="lines">' + lineHtml('') + '</div>' +
         '<button type="button" class="hbf-btn alt" id="addLine" style="margin-bottom:12px">+ Add medicine</button>' +
         '<div class="hbf-card"><div class="hbf-row"><span>Estimated total</span><b id="tot" style="font-size:20px">PKR 0</b></div><div class="hbf-muted">Prices are the current list prices. The server confirms the final amount.</div></div>' +
@@ -428,13 +429,18 @@
         '<a class="hbf-btn alt" style="margin-top:12px" href="' + BASE + 'field/invoices">View submitted invoices</a>';
       bind(); calc(); drawPending();
     }
+    function saleNote() {
+      return kind === 'chemist'
+        ? 'Street sale. Choose a chemist only. This sale is not linked to any doctor.'
+        : 'Doctor sale. Choose a doctor only. This sale is not linked to a chemist.';
+    }
     function calc() {
       var t = 0; root.querySelectorAll('.line').forEach(function (l) { var o = $('.ln-p', l).selectedOptions[0]; t += (+(o && o.dataset.price) || 0) * (+$('.ln-q', l).value || 0); });
       $('#tot').textContent = money(t);
     }
     function bind() {
       root.onclick = function (e) {
-        var k = e.target.closest('[data-k]'); if (k) { kind = k.getAttribute('data-k'); preset = 0; root.querySelectorAll('[data-k]').forEach(function (a) { a.classList.toggle('on', a === k); }); $('#pSel').innerHTML = partyOptions(kind, $('#pFilter').value); return; }
+        var k = e.target.closest('[data-k]'); if (k) { kind = k.getAttribute('data-k'); preset = 0; root.querySelectorAll('[data-k]').forEach(function (a) { a.classList.toggle('on', a === k); }); $('#pSel').innerHTML = partyOptions(kind, $('#pFilter').value); $('#saleNote').textContent = saleNote(); $('#pLabel').textContent = kind === 'chemist' ? 'Chemist' : 'Doctor'; return; }
         if (e.target.closest('#addLine')) { $('#lines').insertAdjacentHTML('beforeend', lineHtml('')); calc(); return; }
         var rm = e.target.closest('[data-rm]'); if (rm && root.querySelectorAll('.line').length > 1) { rm.closest('.line').remove(); calc(); return; }
         var del = e.target.closest('[data-del]'); if (del) { var u = del.getAttribute('data-del'); Swal.fire({ icon: 'question', title: 'Remove this saved sale?', showCancelButton: true, confirmButtonColor: '#21aa5b' }).then(function (r) { if (r.isConfirmed) outDel(u).then(function () { badge(); drawPending(); }); }); }

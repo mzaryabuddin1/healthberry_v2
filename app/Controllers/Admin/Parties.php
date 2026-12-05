@@ -15,7 +15,7 @@ class Parties extends BaseController
             'photos' => ['nameplate_photo', 'clinic_photo'],
         ],
         'chemists' => [
-            'table' => 'chemists', 'label' => 'Chemist', 'title' => 'Chemists', 'name' => 'shop_name',
+            'table' => 'chemists', 'label' => 'Street chemist', 'title' => 'Street chemists', 'name' => 'shop_name',
             'photos' => ['nameplate_photo', 'shop_photo'],
         ],
     ];
@@ -24,9 +24,14 @@ class Parties extends BaseController
     {
         $c  = self::CFG[$type];
         $db = db_connect();
-        $q  = $db->table($c['table'] . ' t')->select('t.*, u.name AS requester')->join('users u', 'u.id = t.requested_by', 'left');
+        $select = 't.*, u.name AS requester';
+        if ($type === 'doctors') {
+            $select .= ', ch.shop_name AS chemist_name';
+        }
+        $q = $db->table($c['table'] . ' t')->select($select)->join('users u', 'u.id = t.requested_by', 'left');
 
         if ($type === 'doctors') {
+            $q->join('chemists ch', 'ch.id = t.chemist_id', 'left');
             $q->where('t.merged_into', null);   // merged duplicates stay in history only
         }
         $status = $this->request->getGet('status');
@@ -67,6 +72,13 @@ class Parties extends BaseController
         }
 
         $row = PartySpec::collect($type, $p);
+        if ($type === 'doctors') {
+            $chemistId = PartySpec::chemistId($p);
+            if ($chemistId === -1) {
+                return redirect()->back()->withInput()->with('error', 'Choose a chemist from the list.');
+            }
+            $row['chemist_id'] = $chemistId;
+        }
         foreach ($c['photos'] as $ph) {
             $path = Hb::saveImage($this->request->getFile($ph), $type);
             if ($path) {

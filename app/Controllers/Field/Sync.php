@@ -236,7 +236,7 @@ class Sync extends BaseController
         $doctor  = (int) ($p['doctor_id'] ?? 0) ?: null;
         $chemist = (int) ($p['chemist_id'] ?? 0) ?: null;
         if (($doctor === null) === ($chemist === null)) {
-            return $this->reply(false, 'rejected', 'Choose a doctor or a chemist for the sale.');
+            return $this->reply(false, 'rejected', 'Choose a doctor or a street chemist, not both.');
         }
         $partyOk = $doctor
             ? $db->table('doctors')->where('id', $doctor)->where('status', 'active')->countAllResults()
@@ -258,7 +258,8 @@ class Sync extends BaseController
         $now = date('Y-m-d H:i:s');
         $db->transStart();
         $db->table('invoices')->insert([
-            'visit_id' => $visit['id'] ?? null, 'field_user_id' => $me['id'], 'doctor_id' => $doctor, 'chemist_id' => $chemist,
+            'visit_id' => $visit['id'] ?? null, 'field_user_id' => $me['id'],
+            'doctor_id' => $doctor, 'chemist_id' => $chemist, 'sale_type' => $doctor ? 'doctor' : 'street',
             'status' => 'submitted', 'total' => 0, 'client_uid' => $uid, 'captured_at' => date('Y-m-d H:i:s', $ts),
             'remarks' => null, 'created_at' => date('Y-m-d H:i:s', $ts), 'updated_at' => $now,
         ]);

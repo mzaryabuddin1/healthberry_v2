@@ -10,7 +10,28 @@ $val  = static fn (string $k) => old($k, $row[$k] ?? '');
 $req  = '<span class="req" title="Required">*</span>';
 $photoLabels = ['nameplate_photo' => 'Nameplate photo', 'clinic_photo' => 'Clinic photo', 'shop_photo' => 'Shop photo'];
 $photoRequired = $mob;   // on site: camera photos are mandatory for Field Users
+$isChemist = ($c['table'] ?? '') === 'chemists';
 ?>
+<p class="<?= $mob ? 'hbf-note ok' : 'hb-form-note' ?>" style="<?= $mob ? 'margin-bottom:12px' : 'background:#e6f6ec;color:#17703b;padding:10px 12px;border-radius:10px' ?>">
+  <?= $isChemist
+    ? 'Street chemist. This shop stands on its own. Street sales use this chemist and do not need a doctor.'
+    : 'Doctor record. Pick a chemist below if this doctor works with a shop. Doctor sales stay on this doctor.' ?>
+</p>
+<?php if (! $isChemist):
+    $chemists = db_connect()->table('chemists')->select('id, shop_name, area, city')->whereNotIn('status', ['rejected', 'inactive'])->orderBy('shop_name')->get()->getResultArray();
+    $chemistId = (string) old('chemist_id', $row['chemist_id'] ?? '');
+?>
+<div class="<?= $ui ?>-field" style="margin-bottom:14px">
+  <label for="f_chemist_id">Chemist</label>
+  <select class="<?= $ui ?>-select" id="f_chemist_id" name="chemist_id">
+    <option value="">No chemist</option>
+    <?php foreach ($chemists as $ch): ?>
+      <option value="<?= $ch['id'] ?>" <?= $chemistId === (string) $ch['id'] ? 'selected' : '' ?>><?= esc($ch['shop_name']) ?><?= $ch['area'] ? ' · ' . esc($ch['area']) : '' ?><?= $ch['city'] ? ' · ' . esc($ch['city']) : '' ?></option>
+    <?php endforeach; ?>
+  </select>
+  <?php if (! $chemists): ?><div class="<?= $mob ? 'hbf-muted' : 'hb-sub' ?>">No chemist yet. Add a street chemist first, then link it here.</div><?php endif; ?>
+</div>
+<?php endif; ?>
 <div class="<?= $mob ? '' : 'hb-form-grid' ?>">
   <?php foreach ($fields as $fd): [$name, $label, $type, $required] = $fd; $opts = $fd[4] ?? []; ?>
     <?php $wide = in_array($type, ['textarea', 'days', 'pills'], true); ?>

@@ -72,7 +72,7 @@ if (! function_exists('status_badge')) {
         $status = (string) $status;
         $map = [
             'success' => ['active', 'approved', 'completed', 'verified', 'given', 'issued', 'planned', 'checked_in'],
-            'warning' => ['pending_approval', 'manager_review', 'super_admin_review', 'submitted', 'requested', 'assigned', 'waiting', 'draft'],
+            'warning' => ['pending', 'pending_approval', 'manager_review', 'super_admin_review', 'submitted', 'requested', 'assigned', 'waiting', 'draft'],
             'danger'  => ['rejected', 'returned', 'missed', 'cancelled', 'not_given', 'not_accepted', 'inactive'],
         ];
         $tone = 'ink';
@@ -174,6 +174,8 @@ if (! function_exists('icon')) {
             'target'       => '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
             'pill'         => '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
             'clock'        => '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+            'bell'         => '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+            'store'        => '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4M2 7h20"/>',
         ];
         return '<svg xmlns="http://www.w3.org/2000/svg" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$name] ?? '') . '</svg>';
     }

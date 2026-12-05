@@ -9,7 +9,7 @@ $nav = [
     ['admin/teams',      'Teams',      'users',            ['super_admin']],
     ['admin/attendance', 'Attendance', 'check',            ['super_admin', 'manager']],
     ['admin/doctors',    'Doctors',    'user',      ['super_admin', 'manager']],
-    ['admin/chemists',   'Chemists',   'store',            ['super_admin', 'manager']],
+    ['admin/chemists',   'Street chemists', 'store',     ['super_admin', 'manager']],
     ['admin/products',   'Products',   'package',             ['super_admin', 'manager']],
     ['admin/visits',     'Visits',     'history',          ['super_admin', 'manager']],
     ['admin/invoices',   'Invoices',   'receipt',          ['super_admin', 'manager', 'sales_user']],
@@ -76,6 +76,7 @@ $isActive = static function (string $href) use ($path): bool {
     </button>
     <div class="hb-page-title"><?= esc($title ?? 'Dashboard') ?></div>
     <div class="ml-auto flex items-center gap-3">
+      <?= view('partials/notify_bell') ?>
       <span class="hidden sm:block text-right leading-tight">
         <span class="block text-[14px] font-semibold text-ink-900"><?= esc($user['name']) ?></span>
         <span class="block text-[12px] text-ink-400"><?= esc(role_label($role)) ?></span>

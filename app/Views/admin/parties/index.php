@@ -15,6 +15,9 @@
   <a class="hb-btn hb-btn-primary" href="<?= site_url('admin/' . $type . '/new') ?>"><i data-lucide="plus" class="h-4 w-4"></i> Add <?= esc($c['label']) ?></a>
   </div>
 </div>
+<p class="hb-sub" style="margin:-6px 0 12px"><?= $type === 'chemists'
+  ? 'Street chemists stand on their own. A street sale does not need a doctor.'
+  : 'When you add a doctor you can pick a chemist. Doctor sales stay on the doctor.' ?></p>
 
 <div class="hb-card hb-card-flush"><div class="hb-table-wrap">
 <table class="hb-table">
@@ -24,6 +27,7 @@
     <tr>
       <td><b><?= esc($r[$c['name']]) ?></b>
         <div class="hb-sub"><?= esc($r['specialty'] ?? $r['owner_name'] ?? '') ?><?= ! empty($r['other_specialities']) ? ', ' . esc($r['other_specialities']) : '' ?><?= ! empty($r['clinic_name']) ? ' · ' . esc($r['clinic_name']) : '' ?></div>
+        <?php if ($type === 'doctors' && ! empty($r['chemist_name'])): ?><div class="hb-sub">Chemist: <?= esc($r['chemist_name']) ?></div><?php endif; ?>
         <?php if (! empty($r['qualification'])): ?><div class="hb-sub"><?= esc($r['qualification']) ?><?= $r['experience_years'] ? ' · ' . (int) $r['experience_years'] . ' yrs' : '' ?></div><?php endif; ?>
         <?php
           $days = $r['clinic_days'] ?? $r['open_days'] ?? '';

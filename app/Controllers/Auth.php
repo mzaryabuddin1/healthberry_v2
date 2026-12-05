@@ -23,7 +23,13 @@ class Auth extends BaseController
             return redirect()->back()->withInput()->with('error', 'Invalid login ID or password.');
         }
         if (! (int) $user['is_active']) {
-            return redirect()->back()->withInput()->with('error', 'This account is deactivated. Contact your manager.');
+            $why = match ($user['approval_status'] ?? 'live') {
+                'pending'  => 'This account is waiting for Super Admin approval and cannot sign in yet.',
+                'rejected' => 'This account was not approved. Contact your manager.',
+                default    => 'This account is deactivated. Contact your manager.',
+            };
+
+            return redirect()->back()->withInput()->with('error', $why);
         }
 
         session()->regenerate();

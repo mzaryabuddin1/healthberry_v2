@@ -10,6 +10,10 @@ $routes->get('login', 'Auth::login');
 $routes->post('login', 'Auth::attempt');
 $routes->get('logout', 'Auth::logout');
 
+$routes->get('notifications', 'Notifications::index', ['filter' => 'auth']);
+$routes->get('notifications/(:num)', 'Notifications::open/$1', ['filter' => 'auth']);
+$routes->post('notifications/read-all', 'Notifications::readAll', ['filter' => 'auth']);
+
 // ---- Own profile photo (any signed-in user)
 $routes->get('profile', 'Profile::index', ['filter' => 'auth']);
 $routes->post('profile/photo', 'Profile::photo', ['filter' => 'auth']);
@@ -58,6 +62,7 @@ $routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Adm
         $r->post('users', 'Users::save');
         $r->post('users/(:num)', 'Users::save/$1');
         $r->post('users/(:num)/toggle', 'Users::toggle/$1');
+        $r->post('users/(:num)/(approve|reject)', 'Users::decide/$1/$2');
 
         // Doctors & Chemists share one controller
         $r->get('(doctors|chemists)', 'Parties::index/$1');

@@ -56,6 +56,9 @@ class Dashboard extends BaseController
             ['Invoices to approve', $pendingInv, site_url('admin/invoices?status=verified')],
             ['GPS exceptions', $visitQ()->where('exception_status', 'pending')->countAllResults(), site_url('admin/visits?exception=1')],
         ];
+        if ($user['role'] === 'super_admin') {
+            array_unshift($data['approvals'], ['New users to approve', $db->table('users')->where('approval_status', 'pending')->countAllResults(), site_url('admin/users?approval=pending')]);
+        }
 
         // Top target progress for team (field users)
         $targets = [];
@@ -81,7 +84,7 @@ class Dashboard extends BaseController
     private function teamPage(int $page): array
     {
         $ids = Hb::scopeUserIds(current_user());
-        $q   = db_connect()->table('users')->select('id, name, role, mobile, is_active, photo');
+        $q   = db_connect()->table('users')->select('id, name, role, mobile, is_active, photo')->where('approval_status', 'live');
         if ($ids !== null) {
             $q->whereIn('id', $ids);
         }

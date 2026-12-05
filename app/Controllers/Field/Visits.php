@@ -5,6 +5,7 @@ namespace App\Controllers\Field;
 use App\Controllers\BaseController;
 use App\Controllers\Admin\Visits as AdminVisits;
 use App\Libraries\Hb;
+use App\Libraries\Notify;
 
 class Visits extends BaseController
 {
@@ -129,6 +130,13 @@ class Visits extends BaseController
         if ($reason !== '') {
             $db->table('visits')->where('id', $id)->update($upd + ['exception_reason' => $reason . ' [' . implode(' ', $errors) . ']', 'exception_status' => 'pending']);
             audit('visit', $id, 'exception_requested', $reason);
+            $who = $v['doctor_name'] ?? $v['chemist_name'] ?? 'a visit';
+            if ($me['role'] === 'manager') {
+                Notify::admins('visit_exception', 'Punch exception needs approval', $me['name'] . ' asked to punch in at ' . $who . '.', '/admin/visits?exception=1', $me['id'], 'visit', $id);
+            } else {
+                $mgr = (int) ($db->table('users')->select('manager_id')->where('id', $me['id'])->get()->getRowArray()['manager_id'] ?? 0);
+                Notify::send($mgr, 'visit_exception', 'Punch exception needs approval', $me['name'] . ' asked to punch in at ' . $who . '.', '/admin/visits?exception=1', $me['id'], 'visit', $id);
+            }
             return redirect()->to('/field/visits/' . $id)->with('success', 'Exception sent for review. Your punch is not active until it is approved.');
         }
         return redirect()->to('/field/visits/' . $id)->with('error', implode(' ', $errors) . ' You can submit an exception with a reason.')->with('show_exception', true);

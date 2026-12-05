@@ -24,10 +24,10 @@ $dayNames = [1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'S
 
     <!-- 2. Whom -->
     <section class="hb-card hb-step">
-      <div class="hb-step-h"><span class="n">2</span><div><h2>Whom will they visit?</h2><p>Tick one or many. Only active records are listed.</p></div></div>
+      <div class="hb-step-h"><span class="n">2</span><div><h2>Whom will they visit?</h2><p>Doctors and street chemists are separate. A visit is one or the other, never both.</p></div></div>
       <div class="hb-seg" role="tablist">
         <button type="button" data-type="doctor" class="<?= $oldType === 'doctor' ? 'on' : '' ?>">Doctors <span class="hb-pill" id="cDoc">0</span></button>
-        <button type="button" data-type="chemist" class="<?= $oldType === 'chemist' ? 'on' : '' ?>">Chemists <span class="hb-pill" id="cChem">0</span></button>
+        <button type="button" data-type="chemist" class="<?= $oldType === 'chemist' ? 'on' : '' ?>">Street chemists <span class="hb-pill" id="cChem">0</span></button>
       </div>
       <div class="hb-pick-tools">
         <input type="search" class="hb-input" id="pickSearch" placeholder="Search by name or area…" autocomplete="off">

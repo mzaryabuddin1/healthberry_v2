@@ -4,6 +4,7 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
 use App\Libraries\Hb;
+use App\Libraries\Notify;
 
 class Visits extends BaseController
 {
@@ -149,8 +150,11 @@ class Visits extends BaseController
             return redirect()->back()->withInput()->with('error', 'Nothing new to plan: all of those visits already exist.');
         }
         $db->table('visits')->insertBatch($rows);
+        if ($selfPlan) {
+            $this->notifyPendingVisits($me, count($rows), $rows);
+        }
 
-        $msg = count($rows) . ' visit(s) planned' . ($selfPlan ? ' and sent to Super Admin for approval' : '') . '.';
+        $msg = count($rows) . ' visit(s) planned' . ($selfPlan ? ' and sent to Super Admin. They were notified and the visits stay inactive until approved' : '') . '.';
         if ($skipped) {
             $msg .= ' ' . $skipped . ' skipped because they were already planned.';
         }
@@ -278,6 +282,8 @@ class Visits extends BaseController
         $made  = 0;
         $skip  = 0;
         $past  = 0;
+        $pendingMade = 0;
+        $pendingRows = [];
         foreach ($targets as $uid) {
             $selfPlan = $me['role'] === 'manager' && $uid === (int) $me['id'];
             foreach (['doctor_id', 'chemist_id'] as $col) {
@@ -303,6 +309,12 @@ class Visits extends BaseController
                 if ($rows) {
                     $db->table('visits')->insertBatch($rows);
                     $made += count($rows);
+                    foreach ($rows as $r) {
+                        if ($r['status'] === 'pending_approval') {
+                            $pendingMade++;
+                            $pendingRows[] = $r;
+                        }
+                    }
                 }
             }
         }
@@ -317,6 +329,10 @@ class Visits extends BaseController
         }
         if ($past) {
             $msg .= " $past skipped (past dates).";
+        }
+        if ($pendingMade) {
+            $this->notifyPendingVisits($me, $pendingMade, $pendingRows);
+            $msg .= ' Self plans were sent to Super Admin for approval.';
         }
 
         return redirect()->to('/admin/visits')->with('success', $msg);
@@ -351,6 +367,23 @@ class Visits extends BaseController
                     'status' => $action === 'approve' ? 'planned' : 'rejected', 'approved_by' => $me['id'],
                     'reject_reason' => $action === 'reject' ? $reason : null, 'updated_at' => $now,
                 ]);
+                Notify::send(
+                    (int) $v['created_by'],
+                    'visit_decision',
+                    $action === 'approve' ? 'Visit approved' : 'Visit rejected',
+                    $action === 'approve'
+                        ? 'Your visit on ' . date('d M Y', strtotime($v['visit_date'])) . ' is now planned.'
+                        : 'Your visit on ' . date('d M Y', strtotime($v['visit_date'])) . ' was rejected.' . ($reason ? ' Reason: ' . $reason : ''),
+                    '/admin/visits?status=' . ($action === 'approve' ? 'planned' : 'rejected'),
+                    $me['id'],
+                    'visit',
+                    $id
+                );
+                $still = $db->table('visits')->where('created_by', (int) $v['created_by'])->where('status', 'pending_approval')->countAllResults();
+                if ($still === 0) {
+                    $db->table('notifications')->where('type', 'visit_request')->where('actor_id', (int) $v['created_by'])->where('is_read', 0)
+                        ->update(['is_read' => 1, 'read_at' => $now]);
+                }
                 break;
 
             case 'cancel':
@@ -375,9 +408,40 @@ class Visits extends BaseController
                 } else {
                     $db->table('visits')->where('id', $id)->update(['exception_status' => 'rejected', 'updated_at' => $now]);
                 }
+                Notify::clear('visit', $id);
+                Notify::send(
+                    (int) $v['assigned_to'],
+                    'visit_exception',
+                    $action === 'exc-approve' ? 'Punch exception accepted' : 'Punch exception rejected',
+                    $action === 'exc-approve' ? 'Your punch is now active.' : 'Your punch was not accepted.',
+                    '/field/visits/' . $id,
+                    $me['id'],
+                    'visit',
+                    $id
+                );
                 break;
         }
         audit('visit', $id, $action, $reason ?: null);
         return redirect()->back()->with('success', 'Visit updated.');
+    }
+
+    /** Tell every Super Admin that a manager's own visits are waiting. */
+    private function notifyPendingVisits(array $me, int $count, array $rows): void
+    {
+        if ($me['role'] !== 'manager' || $count < 1) {
+            return;
+        }
+        $dates = array_values(array_unique(array_column($rows, 'visit_date')));
+        sort($dates);
+        $when = count($dates) === 1 ? date('d M Y', strtotime($dates[0])) : count($dates) . ' dates';
+        Notify::admins(
+            'visit_request',
+            'Visit request needs approval',
+            $me['name'] . ' submitted ' . $count . ' visit(s) for ' . $when . '. They stay inactive until you approve.',
+            '/admin/visits?status=pending_approval',
+            (int) $me['id'],
+            'visit',
+            null
+        );
     }
 }

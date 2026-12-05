@@ -20,7 +20,8 @@
   <a class="hbf-tile" href="<?= site_url('field/visits') ?>"><div class="ico"><?= icon('calendar') ?></div><b><?= count($visits) ?></b><span>Visits today</span></a>
   <a class="hbf-tile" href="<?= site_url('field/invoices') ?>"><div class="ico"><?= icon('receipt') ?></div><b><?= $invPending ?><?= $invReturned ? ' <small style="color:#d12626;font-size:13px">+' . $invReturned . ' returned</small>' : '' ?></b><span>Invoices in review</span></a>
   <a class="hbf-tile" href="<?= site_url('field/gifts') ?>"><div class="ico"><?= icon('gift') ?></div><b><?= $gifts ?></b><span>Gifts with you</span></a>
-  <a class="hbf-tile" href="<?= site_url('field/doctors') ?>"><div class="ico"><?= icon('users') ?></div><b><?= icon('plus', 20) ?></b><span>Doctors &amp; chemists</span></a>
+  <a class="hbf-tile" href="<?= site_url('field/doctors') ?>"><div class="ico"><?= icon('users') ?></div><b><?= icon('plus', 20) ?></b><span>Add doctor</span></a>
+  <a class="hbf-tile" href="<?= site_url('field/chemists') ?>"><div class="ico"><?= icon('store') ?></div><b><?= icon('plus', 20) ?></b><span>Add street chemist</span></a>
 </div>
 
 <?php foreach ($targets as $t): ?>

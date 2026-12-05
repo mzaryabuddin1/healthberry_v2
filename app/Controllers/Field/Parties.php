@@ -13,9 +13,12 @@ class Parties extends BaseController
     {
         $c  = AdminParties::CFG[$type];
         $me = current_user();
-        $rows = db_connect()->table($c['table'])
-            ->groupStart()->where('status', 'active')->orWhere('requested_by', $me['id'])->groupEnd()
-            ->orderBy('id', 'DESC')->limit(200)->get()->getResultArray();
+        $q = db_connect()->table($c['table'] . ' t');
+        if ($type === 'doctors') {
+            $q->select('t.*, ch.shop_name AS chemist_name')->join('chemists ch', 'ch.id = t.chemist_id', 'left');
+        }
+        $rows = $q->groupStart()->where('t.status', 'active')->orWhere('t.requested_by', $me['id'])->groupEnd()
+            ->orderBy('t.id', 'DESC')->limit(200)->get()->getResultArray();
         return view('field/parties', ['title' => $c['title'], 'type' => $type, 'c' => $c, 'rows' => $rows, 'me' => $me]);
     }
 
@@ -37,6 +40,13 @@ class Parties extends BaseController
             return redirect()->back()->withInput()->with('errors', array_values($this->validator->getErrors()));
         }
         $row = PartySpec::collect($type, $p);
+        if ($type === 'doctors') {
+            $chemistId = PartySpec::chemistId($p);
+            if ($chemistId === -1) {
+                return redirect()->back()->withInput()->with('error', 'Choose a chemist from the list.');
+            }
+            $row['chemist_id'] = $chemistId;
+        }
         foreach ($c['photos'] as $ph) {
             $row[$ph] = Hb::saveImage($this->request->getFile($ph), $type);
         }

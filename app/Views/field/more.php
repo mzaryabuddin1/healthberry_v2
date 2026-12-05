@@ -23,6 +23,7 @@
   </div>
 <?php endforeach; ?>
 
+<a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('notifications?app=field') ?>"><?= icon('bell', 18) ?> Notifications<?php $unread = \App\Libraries\Notify::unread((int) $me['id']); if ($unread): ?> (<?= (int) $unread ?>)<?php endif; ?></a>
 <a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/progress') ?>"><?= icon('target', 18) ?> My progress</a>
 <a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/attendance') ?>"><?= icon('clock', 18) ?> Attendance</a>
 <a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/catalogue') ?>"><?= icon('pill', 18) ?> Product catalogue</a>
