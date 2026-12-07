@@ -134,13 +134,29 @@ class Hb
         ]);
     }
 
-    /** Replace invoice items from posted arrays and recompute total. Returns [items, total]. */
-    public static function saveItems(int $invoiceId, array $productIds, array $qtys, ?array $prices = null): array
+    /** Discount percent from a sale form. -1 means the value is not between 0 and 100. */
+    public static function discountPercent($value): float
+    {
+        if ($value === null || $value === '') {
+            return 0.0;
+        }
+        if (! is_numeric($value)) {
+            return -1.0;
+        }
+        $n = round((float) $value, 2);
+
+        return ($n < 0 || $n > 100) ? -1.0 : $n;
+    }
+
+    /** Replace invoice items from posted arrays and recompute total. Returns [items, total].
+     *  Without an explicit price, the unit price is the product trade price (TP).
+     *  $discount is a percent taken off the TP total. Null keeps the discount already stored. */
+    public static function saveItems(int $invoiceId, array $productIds, array $qtys, ?array $prices = null, $discount = null): array
     {
         $db = self::db();
         $db->table('invoice_items')->where('invoice_id', $invoiceId)->delete();
         $items = [];
-        $total = 0;
+        $gross = 0;
         foreach ($productIds as $i => $pid) {
             $qty = (int) ($qtys[$i] ?? 0);
             if (! $pid || $qty < 1) {
@@ -150,8 +166,14 @@ class Hb
             if (! $product) {
                 continue;
             }
-            $price = $prices !== null && isset($prices[$i]) && $prices[$i] !== '' ? (float) $prices[$i] : (float) $product['sale_price'];
-            $line  = $qty * $price;
+            if ($prices !== null && isset($prices[$i]) && $prices[$i] !== '') {
+                $price = (float) $prices[$i];
+            } elseif ($product['tp'] === null || $product['tp'] === '') {
+                continue;
+            } else {
+                $price = (float) $product['tp'];
+            }
+            $line  = round($qty * $price, 2);
             $items[] = [
                 'invoice_id' => $invoiceId,
                 'product_id' => (int) $pid,
@@ -159,12 +181,19 @@ class Hb
                 'unit_price' => $price,
                 'line_total' => $line,
             ];
-            $total += $line;
+            $gross += $line;
         }
+        if ($discount === null) {
+            $discount = (float) ($db->table('invoices')->select('discount')->where('id', $invoiceId)->get()->getRow('discount') ?? 0);
+        }
+        $discount = max(0, min(100, (float) $discount));
+        $total    = round($gross * (1 - $discount / 100), 2);
         if ($items) {
             $db->table('invoice_items')->insertBatch($items);
         }
-        $db->table('invoices')->where('id', $invoiceId)->update(['total' => $total, 'updated_at' => date('Y-m-d H:i:s')]);
+        $db->table('invoices')->where('id', $invoiceId)->update([
+            'discount' => $discount, 'total' => $total, 'updated_at' => date('Y-m-d H:i:s'),
+        ]);
         return [$items, $total];
     }
 

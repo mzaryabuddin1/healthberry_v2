@@ -86,10 +86,14 @@ class Invoices extends BaseController
             $inv = $this->mine($id);
         }
 
-        // Field users never set prices: saved unit price comes from the active product.
-        [$items, $total] = Hb::saveItems($id, (array) ($p['product_id'] ?? []), (array) ($p['qty'] ?? []), null);
+        $discount = Hb::discountPercent($p['discount'] ?? 0);
+        if ($discount < 0) {
+            return redirect()->back()->withInput()->with('error', 'Discount must be a percent from 0 to 100.');
+        }
+        // Field users never set prices: the unit price is the product trade price (TP).
+        [$items, $total] = Hb::saveItems($id, (array) ($p['product_id'] ?? []), (array) ($p['qty'] ?? []), null, $discount);
         if ($submit && ! $items) {
-            return redirect()->back()->with('error', 'Add at least one medicine before submitting.');
+            return redirect()->back()->with('error', 'Add a medicine that has a trade price (TP) before submitting.');
         }
 
         $upd = ['updated_at' => $now];

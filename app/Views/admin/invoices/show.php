@@ -35,7 +35,8 @@ $canApprove = ($me['role'] === 'super_admin' || ($me['role'] === 'manager' && $i
       <?php foreach ($items as $it): ?><tr><td><?= esc($it['product_name']) ?> <span class="hb-sub"><?= esc($it['sku']) ?></span></td><td><?= $it['qty'] ?></td><td><?= money($it['unit_price']) ?></td><td><?= money($it['line_total']) ?></td></tr><?php endforeach; ?>
     </tbody></table>
     <?php endif; ?>
-    <div style="text-align:right;font-size:18px;font-weight:700;margin-top:12px">Total: <?= money($inv['total']) ?></div>
+    <?php if ((float) ($inv['discount'] ?? 0) > 0): ?><div style="text-align:right;margin-top:12px" class="hb-sub">Discount <?= esc(rtrim(rtrim(number_format((float) $inv['discount'], 2, '.', ''), '0'), '.')) ?>% off TP</div><?php endif; ?>
+    <div style="text-align:right;font-size:18px;font-weight:700;margin-top:4px">Total: <?= money($inv['total']) ?></div>
   </div>
 
   <div>

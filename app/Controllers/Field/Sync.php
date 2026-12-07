@@ -71,7 +71,7 @@ class Sync extends BaseController
             'recent'   => $recent,
             'doctors'  => array_map(static fn ($d) => ['id' => (int) $d['id'], 'name' => $d['name'], 'area' => $d['area']], $db->table('doctors')->select('id, name, area')->where('status', 'active')->orderBy('name')->limit(3000)->get()->getResultArray()),
             'chemists' => array_map(static fn ($d) => ['id' => (int) $d['id'], 'name' => $d['shop_name'], 'area' => $d['area']], $db->table('chemists')->select('id, shop_name, area')->where('status', 'active')->orderBy('shop_name')->limit(3000)->get()->getResultArray()),
-            'products' => array_map(static fn ($p) => ['id' => (int) $p['id'], 'name' => $p['name'], 'price' => (float) $p['sale_price']], $db->table('products')->select('id, name, sale_price')->where('is_active', 1)->orderBy('name')->get()->getResultArray()),
+            'products' => array_map(static fn ($p) => ['id' => (int) $p['id'], 'name' => $p['name'], 'price' => ($p['tp'] === null || $p['tp'] === '') ? null : (float) $p['tp']], $db->table('products')->select('id, name, tp')->where('is_active', 1)->orderBy('name')->get()->getResultArray()),
         ]);
     }
 
@@ -277,6 +277,10 @@ class Sync extends BaseController
         if (! array_filter($ids)) {
             return $this->reply(false, 'rejected', 'Add at least one medicine to the sale.');
         }
+        $discount = Hb::discountPercent($p['discount'] ?? 0);
+        if ($discount < 0) {
+            return $this->reply(false, 'rejected', 'Discount must be a percent from 0 to 100.');
+        }
 
         $visit = $db->table('visits')->where('assigned_to', $me['id'])->where('visit_date', date('Y-m-d', $ts))->where($doctor ? 'doctor_id' : 'chemist_id', $doctor ?: $chemist)->whereIn('status', ['checked_in', 'completed'])->orderBy('id', 'DESC')->get()->getRowArray();
         $now = date('Y-m-d H:i:s');
@@ -287,10 +291,10 @@ class Sync extends BaseController
             'remarks' => null, 'created_at' => date('Y-m-d H:i:s', $ts), 'updated_at' => $now,
         ]);
         $id = (int) $db->insertID();
-        [$saved, $total] = Hb::saveItems($id, $ids, $qtys, null);
+        [$saved, $total] = Hb::saveItems($id, $ids, $qtys, null, $discount);
         if (! $saved) {
             $db->transRollback();
-            return $this->reply(false, 'rejected', 'None of the medicines on this sale are available any more.');
+            return $this->reply(false, 'rejected', 'None of these medicines have a trade price (TP). Set TP on the product first.');
         }
         $no = 'INV-' . date('ym', $ts) . '-' . str_pad((string) $id, 5, '0', STR_PAD_LEFT);
         $db->table('invoices')->where('id', $id)->update(['invoice_no' => $no]);

@@ -416,7 +416,7 @@
     var kind = params.get('chemist') ? 'chemist' : 'doctor', preset = +(params.get('chemist') || params.get('doctor') || 0);
     function lineHtml(sel) {
       return '<div class="hbf-card line"><div class="hbf-field"><label>Medicine</label><select class="ln-p"><option value="">Select medicine</option>' +
-        plan.products.map(function (p) { return '<option value="' + p.id + '" data-price="' + p.price + '"' + (sel == p.id ? ' selected' : '') + '>' + esc(p.name) + ' - ' + money(p.price) + '</option>'; }).join('') +
+        plan.products.map(function (p) { var tp = p.price == null ? '' : p.price; return '<option value="' + p.id + '" data-price="' + tp + '"' + (sel == p.id ? ' selected' : '') + '>' + esc(p.name) + (tp === '' ? ' - No TP' : ' - TP ' + money(tp)) + '</option>'; }).join('') +
         '</select></div><div class="hbf-row" style="align-items:end;gap:10px"><div class="hbf-field" style="flex:1;margin:0"><label>Quantity</label><input class="ln-q" type="number" min="1" value="1" inputmode="numeric"></div>' +
         '<button type="button" class="hbf-btn danger sm" data-rm>Remove</button></div></div>';
     }
@@ -433,15 +433,28 @@
         '<div class="hbf-field" style="margin:0"><select id="pSel">' + partyOptions(kind) + '</select></div></div>' +
         '<div id="lines">' + lineHtml('') + '</div>' +
         '<button type="button" class="hbf-btn alt" id="addLine" style="margin-bottom:12px">+ Add medicine</button>' +
-        '<div class="hbf-card"><div class="hbf-row"><span>Estimated total</span><b id="tot" style="font-size:20px">PKR 0</b></div><div class="hbf-muted">Prices are the current list prices. The server confirms the final amount.</div></div>' +
+        '<div class="hbf-card"><div class="hbf-row"><span>TP total</span><b id="gross">PKR 0</b></div>' +
+        '<div class="hbf-field" style="margin:10px 0 0"><label for="discount">Discount (%)</label><input id="discount" type="number" min="0" max="100" step="0.01" value="0" inputmode="decimal"></div>' +
+        '<div class="hbf-row" style="margin-top:8px"><span>Net total</span><b id="tot" style="font-size:20px">PKR 0</b></div><div class="hbf-muted">Quantity times trade price (TP), then this discount.</div></div>' +
         '<button class="hbf-btn" id="saleGo" type="submit">Save sale</button></form>' +
         '<h3 style="margin:18px 2px 8px;font-size:15px">Waiting to upload</h3><div id="pending"></div>' +
         '<a class="hbf-btn alt" style="margin-top:12px" href="' + BASE + 'field/invoices">View submitted invoices</a>';
       bind(); calc(); drawPending();
     }
-    function calc() {
+    function discountPct() {
+      var n = +($('#discount') && $('#discount').value);
+      if (!isFinite(n) || n < 0) n = 0;
+      if (n > 100) n = 100;
+      return n;
+    }
+    function grossTotal() {
       var t = 0; root.querySelectorAll('.line').forEach(function (l) { var o = $('.ln-p', l).selectedOptions[0]; t += (+(o && o.dataset.price) || 0) * (+$('.ln-q', l).value || 0); });
-      $('#tot').textContent = money(t);
+      return t;
+    }
+    function calc() {
+      var gross = grossTotal(), net = gross * (1 - discountPct() / 100);
+      if ($('#gross')) $('#gross').textContent = money(gross);
+      if ($('#tot')) $('#tot').textContent = money(net);
     }
     function bind() {
       root.onclick = function (e) {
@@ -458,10 +471,12 @@
         root.querySelectorAll('.line').forEach(function (l) { var p = +$('.ln-p', l).value, q = +$('.ln-q', l).value; if (p && q > 0) items.push({ product_id: p, qty: q }); });
         if (!pid) return alertBox('warning', 'Choose a ' + kind, 'Select who the sale is for.');
         if (!items.length) return alertBox('warning', 'Add a medicine', 'Select at least one medicine and quantity.');
+        if (!grossTotal()) return alertBox('warning', 'No trade price', 'Set a TP on the medicine before saving this sale.');
         var list = kind === 'chemist' ? plan.chemists : plan.doctors, nm = (list.filter(function (d) { return d.id === pid; })[0] || {}).name || '';
-        var f = { items: JSON.stringify(items) }; f[kind === 'chemist' ? 'chemist_id' : 'doctor_id'] = pid;
+        var disc = discountPct();
+        var f = { items: JSON.stringify(items), discount: disc }; f[kind === 'chemist' ? 'chemist_id' : 'doctor_id'] = pid;
         var btn = $('#saleGo'); btn.disabled = true;
-        enqueue({ type: 'sale', label: 'Sale: ' + nm, fields: f, meta: { total: items.reduce(function (s, i) { var p = plan.products.filter(function (x) { return x.id === i.product_id; })[0]; return s + (p ? p.price * i.qty : 0); }, 0) } })
+        enqueue({ type: 'sale', label: 'Sale: ' + nm, fields: f, meta: { total: grossTotal() * (1 - disc / 100) } })
           .then(function (r) { if (!r || r.res.ok) { preset = 0; build(); } }).catch(function () {}).then(function () { btn.disabled = false; });
       };
     }
@@ -476,7 +491,7 @@
         }).join('') : '<div class="hbf-card hbf-muted" style="text-align:center">Nothing waiting. Saved sales upload automatically.</div>';
       });
     }
-    loadPlan().then(function () { build(); return refreshPlan(); }).then(function () { if (plan && !$('#saleForm')) build(); });
+    loadPlan().then(function () { build(); return refreshPlan(); }).then(function () { if (plan) build(); });
     document.addEventListener('hbf:synced', drawPending);
   }
 
