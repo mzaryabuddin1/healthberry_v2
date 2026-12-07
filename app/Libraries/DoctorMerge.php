@@ -135,7 +135,7 @@ class DoctorMerge
         $db->transStart();
 
         // 1) fill blanks of the kept record from the duplicates (first non-empty wins)
-        $fill = ['specialty', 'qualification', 'experience_years', 'contact', 'email', 'clinic_name', 'city', 'area', 'address', 'clinic_days',
+        $fill = ['specialty', 'qualification', 'experience_years', 'patients_per_day', 'chemist_id', 'contact', 'email', 'clinic_name', 'city', 'area', 'address', 'clinic_days',
             'morning_from', 'morning_to', 'evening_from', 'evening_to', 'notes', 'lat', 'lng', 'nameplate_photo', 'clinic_photo'];
         $upd = [];
         foreach ($fill as $f) {

@@ -17,12 +17,19 @@ $routes->post('profile/photo/remove', 'Profile::removePhoto', ['filter' => 'auth
 
 // ---- Back office (Super Admin / Manager / Sales User)
 $routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Admin'], static function (RouteCollection $r) {
+    $r->get('notifications', '\App\Controllers\Notifications::index');
+    $r->get('notifications/(:num)/open', '\App\Controllers\Notifications::open/$1');
+    $r->post('notifications/read-all', '\App\Controllers\Notifications::readAll');
     $r->get('/', 'Dashboard::index', ['filter' => 'role:super_admin,manager,sales_user']);
     $r->get('team', 'Dashboard::team', ['filter' => 'role:super_admin,manager']);
     $r->get('charts', 'Charts::data', ['filter' => 'role:super_admin,manager']);
+    $r->get('live-calls', 'Maps::calls', ['filter' => 'role:super_admin,manager']);
+    $r->get('users/(:num)/route', 'Maps::userRoute/$1', ['filter' => 'role:super_admin,manager']);
 
     // Super Admin only: teams, holidays, rules, merge doctors
     $r->group('', ['filter' => 'role:super_admin'], static function (RouteCollection $r) {
+        $r->post('users/(:num)/approve', 'Users::approve/$1');
+        $r->post('users/(:num)/reject', 'Users::reject/$1');
         $r->get('teams', 'Teams::index');
         $r->get('teams/new', 'Teams::form');
         $r->get('teams/(:num)/edit', 'Teams::form/$1');
@@ -115,6 +122,9 @@ $routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Adm
 
 // ---- Field app (mobile PWA) - Field Users and Managers (own visits)
 $routes->group('field', ['filter' => ['auth', 'role:field_user,manager'], 'namespace' => 'App\Controllers\Field'], static function (RouteCollection $r) {
+    $r->get('notifications', '\App\Controllers\Notifications::index');
+    $r->get('notifications/(:num)/open', '\App\Controllers\Notifications::open/$1');
+    $r->post('notifications/read-all', '\App\Controllers\Notifications::readAll');
     $r->get('/', 'Home::index');
     $r->get('visits', 'Visits::index');
     $r->get('visits/(:num)', 'Visits::show/$1');
@@ -123,7 +133,6 @@ $routes->group('field', ['filter' => ['auth', 'role:field_user,manager'], 'names
 
     $r->get('(doctors|chemists)', 'Parties::index/$1');
     $r->get('(doctors|chemists)/new', 'Parties::form/$1');
-    $r->post('(doctors|chemists)', 'Parties::save/$1');
 
     $r->get('invoices', 'Invoices::index');
     $r->get('invoices/new/(:num)', 'Invoices::form/$1');

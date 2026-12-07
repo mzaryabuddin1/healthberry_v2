@@ -9,6 +9,13 @@
     <div class="hb-field"><label>Login ID <span class="req">*</span></label><input class="hb-input" name="login_id" value="<?= esc($v('login_id')) ?>" required autocapitalize="none"></div>
     <div class="hb-field"><label>Mobile</label><input class="hb-input" name="mobile" value="<?= esc($v('mobile')) ?>"></div>
     <div class="hb-field"><label>Email</label><input class="hb-input" type="email" name="email" value="<?= esc($v('email')) ?>"></div>
+    <div class="hb-field"><label>City</label>
+      <select class="hb-select" name="city" data-search><option value="">Select city</option>
+        <?php foreach (city_options() as $prov => $cities): ?><optgroup label="<?= esc($prov) ?>">
+          <?php foreach ($cities as $city): ?><option value="<?= esc($city) ?>" <?= $v('city') === $city ? 'selected' : '' ?>><?= esc($city) ?></option><?php endforeach; ?>
+        </optgroup><?php endforeach; ?>
+      </select>
+      <div class="hb-sub">Pre-selected when this user adds a doctor or chemist.</div></div>
     <?php if ($me['role'] === 'super_admin'): ?>
     <div class="hb-field"><label>Role</label>
       <select class="hb-select" name="role">
@@ -21,7 +28,11 @@
     <?php endif; ?>
     <div class="hb-field"><label><?= $u ? 'New password (leave blank to keep)' : 'Password <span class="req">*</span>' ?></label><input class="hb-input" type="password" name="password" <?= $u ? '' : 'required' ?> autocomplete="new-password"></div>
     <div class="hb-field"><label>Status</label>
-      <label style="display:flex;gap:8px;align-items:center;font-weight:500;min-height:42px"><input type="checkbox" name="is_active" value="1" <?= ($u['is_active'] ?? 1) ? 'checked' : '' ?>> Active</label></div>
+      <?php if ($me['role'] === 'manager'): ?>
+        <div class="hb-sub" style="min-height:42px;display:flex;align-items:center"><?= ! $u ? 'New users start inactive until Super Admin approves them.' : (! empty($u['pending_approval']) ? 'Waiting for Super Admin approval.' : ($u['is_active'] ? 'Active' : 'Inactive')) ?></div>
+      <?php else: ?>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:500;min-height:42px"><input type="checkbox" name="is_active" value="1" <?= ($u['is_active'] ?? 1) ? 'checked' : '' ?>> Active</label>
+      <?php endif; ?></div>
     <div class="hb-field" style="grid-column:1/-1"><label>Photo</label>
       <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
         <?php if ($u): ?><?= user_avatar($u, 'width:64px;height:64px;margin:0;flex:none;font-size:22px') ?><?php endif; ?>

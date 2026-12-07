@@ -66,6 +66,41 @@ class Hb
         return (float) ($row['amt'] ?? 0);
     }
 
+    /**
+     * Sales target for one calendar month ("YYYY-MM"), for the users in $ids (null = everyone).
+     * A manager's target already covers the team, so their field users' targets are not added on top of it.
+     * A target running over several months counts only the share of days that fall in this month.
+     */
+    public static function monthTarget(string $ym, ?array $ids = null): float
+    {
+        $from = $ym . '-01';
+        $to   = date('Y-m-t', strtotime($from));
+        $q    = self::db()->table('targets t')->select('t.*, u.role, u.manager_id')->join('users u', 'u.id = t.user_id')
+            ->where('t.period_start <=', $to)->where('t.period_end >=', $from)->orderBy('t.id');
+        if ($ids !== null) {
+            $q->whereIn('t.user_id', $ids ?: [0]);
+        }
+        $rows = [];
+        foreach ($q->get()->getResultArray() as $t) {
+            $rows[$t['user_id'] . '|' . $t['period_start'] . '|' . $t['period_end']] = $t;   // set again for the same period = replaced
+        }
+        $managers = [];
+        foreach ($rows as $t) {
+            if ($t['role'] === 'manager') {
+                $managers[(int) $t['user_id']] = true;
+            }
+        }
+        $days  = static fn (string $a, string $b): int => (int) round((strtotime($b) - strtotime($a)) / 86400) + 1;
+        $total = 0.0;
+        foreach ($rows as $t) {
+            if ($t['role'] === 'field_user' && isset($managers[(int) $t['manager_id']])) {
+                continue;
+            }
+            $total += (float) $t['amount'] * $days(max($from, $t['period_start']), min($to, $t['period_end'])) / $days($t['period_start'], $t['period_end']);
+        }
+        return round($total);
+    }
+
     /** Current targets with progress for a user. */
     public static function targetProgress(int $userId, ?string $role = null): array
     {

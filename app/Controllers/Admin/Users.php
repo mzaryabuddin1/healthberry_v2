@@ -4,6 +4,7 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
 use App\Libraries\Hb;
+use App\Libraries\Notify;
 
 class Users extends BaseController
 {
@@ -76,6 +77,7 @@ class Users extends BaseController
             'login_id' => 'required|min_length[3]|max_length[100]|is_unique[users.login_id,id,' . ($id ?? 0) . ']',
             'role'     => 'in_list[super_admin,manager,field_user,sales_user]',
             'email'    => 'permit_empty|valid_email',
+            'city'     => 'permit_empty|is_not_unique[cities.name]',
         ];
         if (! $id) {
             $rules['password'] = 'required|min_length[6]';
@@ -89,6 +91,7 @@ class Users extends BaseController
             'name'       => trim($p['name']),
             'mobile'     => trim($p['mobile'] ?? ''),
             'email'      => trim($p['email'] ?? ''),
+            'city'       => ($p['city'] ?? '') ?: null,
             'login_id'   => trim($p['login_id']),
             'role'       => $role,
             'is_active'  => isset($p['is_active']) ? 1 : 0,
@@ -99,11 +102,22 @@ class Users extends BaseController
             $row['password_hash'] = password_hash($p['password'], PASSWORD_DEFAULT);
         }
 
+        $target = null;
         if ($id) {
             $target = $db->table('users')->where('id', $id)->get()->getRowArray();
             if (! $target || ! $this->canManage($target)) {
                 return redirect()->to('/admin/users')->with('error', 'Not allowed.');
             }
+        }
+        // A manager cannot activate anyone: a new user (or one still waiting) stays inactive until Super Admin approves.
+        $byManager = $me['role'] === 'manager';
+        if ($byManager && (! $id || ! empty($target['pending_approval']))) {
+            $row['is_active'] = 0;
+            $row['pending_approval'] = 1;
+        } elseif ($byManager && $id) {
+            $row['is_active'] = $target['is_active'];   // the form has no active switch for managers
+        } elseif ($row['is_active']) {
+            $row['pending_approval'] = 0;   // Super Admin saving a user as active approves it
         }
         // Check the photo before saving anything, so a bad file does not leave a half-saved form.
         [$photo, $photoError] = Hb::saveAvatar($this->request->getFile('photo'));
@@ -120,11 +134,48 @@ class Users extends BaseController
             $db->table('users')->insert($row);
             $userId = (int) $db->insertID();
             audit('user', $userId, 'created');
+            if ($byManager) {
+                Notify::role('super_admin', 'New user waiting for approval', $row['name'] . ' (' . role_label($role) . ') was added by ' . $me['name'] . '. The account stays inactive until you approve it.', 'admin/users');
+            }
         }
         if ($photo || ($id && ! empty($p['remove_photo']))) {
             Hb::setUserPhoto($userId, $photo);
         }
-        return redirect()->to('/admin/users')->with('success', 'User saved.');
+        return redirect()->to('/admin/users')->with('success', $byManager && ! $id ? 'User saved as inactive. Super Admin has been notified to approve the account.' : 'User saved.');
+    }
+
+    /** Super Admin approves a user added by a manager: the account becomes active. */
+    public function approve(int $id)
+    {
+        $db = db_connect();
+        $u  = $db->table('users')->where('id', $id)->where('pending_approval', 1)->get()->getRowArray();
+        if (! $u) {
+            return redirect()->back()->with('error', 'This user is not waiting for approval.');
+        }
+        $db->table('users')->where('id', $id)->update(['is_active' => 1, 'pending_approval' => 0, 'updated_at' => date('Y-m-d H:i:s')]);
+        audit('user', $id, 'approved');
+        if ($u['manager_id']) {
+            Notify::to((int) $u['manager_id'], 'User approved', $u['name'] . ' is now active and can sign in.', 'admin/users');
+        }
+
+        return redirect()->back()->with('success', $u['name'] . ' approved and activated.');
+    }
+
+    public function reject(int $id)
+    {
+        $db = db_connect();
+        $u  = $db->table('users')->where('id', $id)->where('pending_approval', 1)->get()->getRowArray();
+        if (! $u) {
+            return redirect()->back()->with('error', 'This user is not waiting for approval.');
+        }
+        $reason = trim((string) $this->request->getPost('reason'));
+        $db->table('users')->where('id', $id)->update(['pending_approval' => 0, 'updated_at' => date('Y-m-d H:i:s')]);
+        audit('user', $id, 'not_approved', $reason ?: null);
+        if ($u['manager_id']) {
+            Notify::to((int) $u['manager_id'], 'User not approved', $u['name'] . ' stays inactive.' . ($reason !== '' ? ' Reason: ' . $reason : ''), 'admin/users');
+        }
+
+        return redirect()->back()->with('success', $u['name'] . ' was not approved and stays inactive.');
     }
 
     public function toggle(int $id)
@@ -133,6 +184,9 @@ class Users extends BaseController
         $u  = $db->table('users')->where('id', $id)->get()->getRowArray();
         if (! $u || ! $this->canManage($u) || $id === $this->me()['id']) {
             return redirect()->back()->with('error', 'Not allowed.');
+        }
+        if (! empty($u['pending_approval'])) {
+            return redirect()->back()->with('error', 'This user is waiting for Super Admin approval.');
         }
         $new = $u['is_active'] ? 0 : 1;
         $db->table('users')->where('id', $id)->update(['is_active' => $new, 'updated_at' => date('Y-m-d H:i:s')]);

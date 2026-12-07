@@ -1,5 +1,5 @@
 /* Healthberry Track service worker: app-shell caching + offline fallback */
-const VERSION = 'hb-v4';
+const VERSION = 'hb-v6';
 const PAGES = 'hb-pages-v1'; // field app pages, kept so the app opens offline
 const SHELL = [
   '/offline.html',
@@ -7,7 +7,19 @@ const SHELL = [
   '/assets/css/brand.css',
   '/assets/css/app.css',
   '/assets/icons/icon-192.png',
-  '/assets/images/healthberry-logo.svg'
+  '/assets/images/healthberry-logo.svg',
+  // scripts and the map, so every field screen works offline even before it was first opened
+  '/assets/vendor/sweetalert2/sweetalert2.all.min.js',
+  '/assets/js/hb-ajax.js',
+  '/assets/js/hb-field.js',
+  '/assets/js/hb-photo.js',
+  '/assets/js/hb-select.js',
+  '/assets/js/hb-map.js',
+  '/assets/vendor/leaflet/leaflet.js',
+  '/assets/vendor/leaflet/leaflet.css',
+  '/assets/vendor/leaflet/images/marker-icon.png',
+  '/assets/vendor/leaflet/images/marker-icon-2x.png',
+  '/assets/vendor/leaflet/images/marker-shadow.png'
 ];
 
 self.addEventListener('install', (e) => {
@@ -32,7 +44,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(fetch(req).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
       return res;
-    }).catch(() => caches.match(req)));
+    }).catch(() => caches.match(req).then((hit) => hit || caches.match(req, { ignoreSearch: true }))));
     return;
   }
 

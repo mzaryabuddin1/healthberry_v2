@@ -151,6 +151,25 @@ if (! function_exists('audit')) {
     }
 }
 
+if (! function_exists('info_tip')) {
+    /** Small "i" that explains a card on hover, keyboard focus or tap. */
+    function info_tip(string $text): string
+    {
+        return '<span class="hb-tip" tabindex="0" role="note" aria-label="' . esc($text, 'attr') . '">i<span class="hb-tip-text" aria-hidden="true">' . esc($text) . '</span></span>';
+    }
+}
+
+if (! function_exists('bell_link')) {
+    /** Bell with the unread count; $href is the notifications page for the current app. */
+    function bell_link(string $href, string $class = 'hb-bell'): string
+    {
+        $n = \App\Libraries\Notify::unread();
+
+        return '<a href="' . esc($href, 'attr') . '" class="' . $class . '" title="Notifications" aria-label="Notifications' . ($n ? ', ' . $n . ' unread' : '') . '">' . icon('bell', 20)
+            . ($n ? '<span class="hb-bell-n">' . ($n > 99 ? '99+' : $n) . '</span>' : '') . '</a>';
+    }
+}
+
 if (! function_exists('icon')) {
     /** Inline Lucide-style SVG icon (works offline, no JS). */
     function icon(string $name, int $size = 22): string
@@ -173,6 +192,7 @@ if (! function_exists('icon')) {
             'download'     => '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
             'target'       => '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
             'pill'         => '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
+            'bell'         => '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
             'clock'        => '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
         ];
         return '<svg xmlns="http://www.w3.org/2000/svg" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$name] ?? '') . '</svg>';

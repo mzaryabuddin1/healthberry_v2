@@ -113,7 +113,7 @@ class Charts extends BaseController
 
         return $this->response->setJSON([
             'sales' => [
-                'months' => array_column($months, 'label'), 'approved' => array_map('round', array_column($months, 'approved')), 'entered' => array_map('round', array_column($months, 'entered')),
+                'months' => array_column($months, 'label'), 'approved' => array_map('round', array_column($months, 'approved')), 'target' => array_map(fn ($m) => Hb::monthTarget($m, $this->ids), array_keys($months)), 'entered' => array_map('round', array_column($months, 'entered')),
                 'top' => ['labels' => array_column($top, 'name'), 'data' => array_map('round', array_column($top, 'amt'))],
                 'pipeline' => ['labels' => self::pretty($pipe), 'data' => array_map('intval', array_column($pipe, 'c'))],
             ],

@@ -2,9 +2,11 @@
 
 namespace App\Controllers\Field;
 
+use App\Controllers\Admin\Parties;
 use App\Controllers\Admin\Visits as AdminVisits;
 use App\Controllers\BaseController;
 use App\Libraries\Hb;
+use App\Libraries\PartySpec;
 
 /**
  * Offline-first API for the field PWA.
@@ -27,7 +29,7 @@ class Sync extends BaseController
         $att  = $db->table('attendance')->where('user_id', $me['id'])->where('att_date', $today)->get()->getRowArray();
 
         $visits = $db->table('visits v')
-            ->select('v.id, v.visit_date, v.target_type, v.status, v.window_start, v.window_end, v.result, v.completed_at, d.id AS doctor_id, d.name AS doctor_name, d.clinic_name, d.area AS d_area, d.address AS d_address, d.lat AS d_lat, d.lng AS d_lng, c.id AS chemist_id, c.shop_name AS chemist_name, c.area AS c_area, c.address AS c_address, c.lat AS c_lat, c.lng AS c_lng')
+            ->select('v.id, v.visit_date, v.target_type, v.status, v.window_start, v.window_end, v.result, v.with_manager, v.completed_at, d.id AS doctor_id, d.name AS doctor_name, d.clinic_name, d.area AS d_area, d.address AS d_address, d.lat AS d_lat, d.lng AS d_lng, c.id AS chemist_id, c.shop_name AS chemist_name, c.area AS c_area, c.address AS c_address, c.lat AS c_lat, c.lng AS c_lng')
             ->join('doctors d', 'd.id = v.doctor_id', 'left')->join('chemists c', 'c.id = v.chemist_id', 'left')
             ->where('v.assigned_to', $me['id'])
             ->where('v.visit_date >=', date('Y-m-d', strtotime('-1 day')))->where('v.visit_date <=', date('Y-m-d', strtotime('+7 days')))
@@ -45,7 +47,7 @@ class Sync extends BaseController
                 'lat' => ($isD ? $v['d_lat'] : $v['c_lat']) !== null ? (float) ($isD ? $v['d_lat'] : $v['c_lat']) : null,
                 'lng' => ($isD ? $v['d_lng'] : $v['c_lng']) !== null ? (float) ($isD ? $v['d_lng'] : $v['c_lng']) : null,
                 'from' => $v['window_start'] ? substr($v['window_start'], 0, 5) : null, 'to' => $v['window_end'] ? substr($v['window_end'], 0, 5) : null,
-                'result' => $v['result'], 'done_at' => $v['completed_at'],
+                'result' => $v['result'], 'with_manager' => (int) $v['with_manager'], 'done_at' => $v['completed_at'],
             ];
         }
 
@@ -87,7 +89,7 @@ class Sync extends BaseController
         $p    = $this->request->getPost();
         $uid  = trim((string) ($p['uid'] ?? ''));
         $type = (string) ($p['type'] ?? '');
-        if (! preg_match('/^[A-Za-z0-9_-]{8,64}$/', $uid) || ! in_array($type, ['attendance', 'punch', 'sale'], true)) {
+        if (! preg_match('/^[A-Za-z0-9_-]{8,64}$/', $uid) || ! in_array($type, ['attendance', 'punch', 'sale', 'party'], true)) {
             return $this->reply(false, 'rejected', 'Invalid request.');
         }
         $ms  = (int) ($p['captured_ms'] ?? 0);
@@ -98,6 +100,7 @@ class Sync extends BaseController
         return match ($type) {
             'attendance' => $this->attendance($uid, $ts, $lat, $lng),
             'punch'      => $this->punch($uid, $ts, $lat, $lng, $p),
+            'party'      => $this->party($uid, $p),
             default      => $this->sale($uid, $ts, $p),
         };
     }
@@ -204,9 +207,10 @@ class Sync extends BaseController
         $at  = date('Y-m-d H:i:s', $ts);
         $result = mb_substr(trim((string) ($p['result'] ?? '')), 0, 255);
         $notes  = trim((string) ($p['notes'] ?? '')) ?: null;
+        $withMgr = $me['role'] === 'field_user' && ($p['with_manager'] ?? '') === '1' ? 1 : 0;
         $db->table('visit_punches')->insert([
             'visit_id' => $v['id'], 'user_id' => $me['id'], 'target_type' => $v['target_type'], 'doctor_id' => $v['doctor_id'], 'chemist_id' => $v['chemist_id'],
-            'captured_at' => $at, 'lat' => $lat, 'lng' => $lng, 'distance_m' => $dist, 'photo' => $photo, 'result' => $result ?: null, 'notes' => $notes,
+            'captured_at' => $at, 'lat' => $lat, 'lng' => $lng, 'distance_m' => $dist, 'photo' => $photo, 'result' => $result ?: null, 'notes' => $notes, 'with_manager' => $withMgr,
             'is_duplicate' => $dup ? 1 : 0, 'duplicate_of' => $dup['id'] ?? null, 'client_uid' => $uid, 'synced_at' => $now, 'created_at' => $now,
         ]);
         $punchId = (int) $db->insertID();
@@ -218,11 +222,31 @@ class Sync extends BaseController
 
         $db->table('visits')->where('id', $v['id'])->update([
             'status' => 'completed', 'checkin_at' => $at, 'completed_at' => $at, 'checkin_lat' => $lat, 'checkin_lng' => $lng, 'distance_m' => $dist,
-            'photo_clinic' => $photo, 'result' => $result ?: null, 'notes' => $notes, 'exception_status' => 'none', 'updated_at' => $now,
+            'photo_clinic' => $photo, 'result' => $result ?: null, 'notes' => $notes, 'with_manager' => $withMgr, 'exception_status' => 'none', 'updated_at' => $now,
         ]);
         audit('visit', (int) $v['id'], 'punched', 'punch #' . $punchId);
 
         return $this->reply(true, 'recorded', $label . ': visit saved.');
+    }
+
+    /** A new doctor or chemist entered on the device (with its two photos). */
+    private function party(string $uid, array $p)
+    {
+        $type = (string) ($p['ptype'] ?? '');
+        if (! isset(Parties::CFG[$type])) {
+            return $this->reply(false, 'rejected', 'Invalid request.');
+        }
+        $c = Parties::CFG[$type];
+        if (db_connect()->table($c['table'])->where('client_uid', $uid)->countAllResults()) {
+            return $this->reply(true, 'recorded', $c['label'] . ' already saved.');
+        }
+        $files = [];
+        foreach ($c['photos'] as $ph) {
+            $files[$ph] = $this->request->getFile($ph);
+        }
+        $res = PartySpec::submitRequest($type, $p, $files, current_user(), $uid);
+
+        return $this->reply($res['ok'], $res['ok'] ? 'recorded' : 'rejected', $res['message']);
     }
 
     private function sale(string $uid, int $ts, array $p)
@@ -271,6 +295,7 @@ class Sync extends BaseController
         $no = 'INV-' . date('ym', $ts) . '-' . str_pad((string) $id, 5, '0', STR_PAD_LEFT);
         $db->table('invoices')->where('id', $id)->update(['invoice_no' => $no]);
         $db->transComplete();
+        \App\Libraries\Notify::role('sales_user', 'Invoice to verify', $no . ' from ' . $me['name'] . ' (' . money($total) . ')', 'admin/invoices/' . $id);
         Hb::logInvoice($id, 'submitted', null, ['total' => $total], 'Entered in the field app' . ($ts < time() - 120 ? ' (offline, synced later)' : ''));
 
         return $this->reply(true, 'recorded', 'Sale ' . $no . ' saved (' . money($total) . ').');

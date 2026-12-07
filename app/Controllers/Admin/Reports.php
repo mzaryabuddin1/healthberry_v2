@@ -57,12 +57,12 @@ class Reports extends BaseController
 
     private function r_visits($db, $from, $to, $scope, $g): array
     {
-        $q = $db->table('visits v')->select('v.visit_date, u.name AS u, COALESCE(d.name, c.shop_name) AS party, v.target_type, v.status, v.checkin_at, v.distance_m')
+        $q = $db->table('visits v')->select('v.visit_date, u.name AS u, COALESCE(d.name, c.shop_name) AS party, v.target_type, v.status, v.checkin_at, v.distance_m, CASE WHEN v.checkin_at IS NULL THEN "-" WHEN v.with_manager = 1 THEN "Yes" ELSE "No" END AS with_mgr', false)
             ->join('users u', 'u.id = v.assigned_to')->join('doctors d', 'd.id = v.doctor_id', 'left')->join('chemists c', 'c.id = v.chemist_id', 'left')
             ->where('v.visit_date >=', $from)->where('v.visit_date <=', $to);
         if ($scope !== null) $q->whereIn('v.assigned_to', $scope);
         $rows = $q->orderBy('v.visit_date', 'DESC')->get()->getResultArray();
-        return [['Date', 'User', 'Doctor/Chemist', 'Type', 'Status', 'Check-in time', 'Distance (m)'], $rows];
+        return [['Date', 'User', 'Doctor/Chemist', 'Type', 'Status', 'Check-in time', 'Distance (m)', 'With manager'], $rows];
     }
 
     private function r_attendance($db, $from, $to, $scope, $g): array

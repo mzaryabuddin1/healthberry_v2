@@ -150,6 +150,11 @@ class Invoices extends BaseController
         $db->table('invoices')->where('id', $id)->update($new + ['updated_at' => $now]);
         Hb::logInvoice($id, $action, ['status' => $st], ['status' => $new['status']], $reason ?: null);
         audit('invoice', $id, $action, $reason ?: null);
+        $no = $inv['invoice_no'] ?: '#' . $id;
+        if ($action === 'verify') {
+            \App\Libraries\Notify::approversOf((int) $inv['field_user_id'], 'Invoice to approve', $no . ' from ' . $inv['field_name'] . ' was verified by Sales.', 'admin/invoices/' . $id);
+        }
+        \App\Libraries\Notify::to((int) $inv['field_user_id'], 'Invoice ' . ['verify' => 'verified', 'approve' => 'approved', 'return' => 'returned', 'reject' => 'rejected'][$action], $no . ($reason !== '' ? ' - ' . $reason : ''), 'admin/invoices/' . $id, 'field/invoices/' . $id);
 
         $msg = $action === 'approve' ? 'Invoice approved. Amount now counts in sales and target progress.' : 'Invoice ' . $new['status'] . '.';
         return redirect()->to($me['role'] === 'sales_user' ? '/admin/invoices' : '/admin/invoices/' . $id)->with('success', $msg);

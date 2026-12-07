@@ -15,6 +15,7 @@ $showExc = session()->getFlashdata('show_exception') || $v['exception_status'] =
   <?php if ($lat): ?><a class="hbf-btn alt sm" style="margin-top:8px;display:inline-flex" target="_blank" rel="noopener" href="https://maps.google.com/?q=<?= $lat ?>,<?= $lng ?>"><?= icon('map-pin', 16) ?> Open map</a><?php endif; ?>
   <?php if ($v['checkin_at']): ?>
     <div class="hbf-kv"><span>Checked in</span><b><?= esc(date('H:i', strtotime($v['checkin_at']))) ?> · <?= round((float) $v['distance_m']) ?> m</b></div>
+    <div class="hbf-kv"><span>Call</span><b><?= $v['with_manager'] ? 'With manager' : 'Without manager' ?></b></div>
   <?php endif; ?>
   <?php if ($v['exception_status'] === 'pending'): ?><div class="hbf-flash" style="background:#fdf0d2;color:#8a5a00;margin-top:10px">Exception awaiting review: <?= esc($v['exception_reason']) ?></div><?php endif; ?>
 </div>

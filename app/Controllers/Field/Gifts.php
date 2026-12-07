@@ -92,6 +92,7 @@ class Gifts extends BaseController
             'status' => 'requested', 'requested_by' => $me['id'], 'created_at' => $now, 'updated_at' => $now,
         ]);
         audit('gift', (int) $db->insertID(), 'requested');
+        \App\Libraries\Notify::approversOf((int) $me['id'], 'Gift request', $me['name'] . ' asked for ' . $qty . ' gift unit(s).', 'admin/gifts');
 
         return redirect()->to('/field/gifts')->with('success', 'Request sent. The gifts show in your account once approved.');
     }

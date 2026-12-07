@@ -378,6 +378,8 @@ class Visits extends BaseController
                 break;
         }
         audit('visit', $id, $action, $reason ?: null);
+        $nice = ['approve' => 'approved', 'reject' => 'rejected', 'cancel' => 'cancelled', 'exc-approve' => 'punch exception accepted', 'exc-reject' => 'punch exception rejected'][$action] ?? $action;
+        \App\Libraries\Notify::to((int) $v['assigned_to'], 'Visit ' . $nice, date('d M', strtotime($v['visit_date'])) . ($reason !== '' ? ' - ' . $reason : ''), 'admin/visits', 'field/visits/' . $id);
         return redirect()->back()->with('success', 'Visit updated.');
     }
 }

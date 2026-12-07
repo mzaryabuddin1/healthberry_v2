@@ -5,6 +5,7 @@ $role = $user['role'];
 
 $nav = [
     ['admin',            'Dashboard',  'layout-dashboard', ['super_admin', 'manager', 'sales_user']],
+    ['field',            'Field app',  'log-out',          ['manager']],
     ['admin/users',      'Users',      'users',            ['super_admin', 'manager']],
     ['admin/teams',      'Teams',      'users',            ['super_admin']],
     ['admin/attendance', 'Attendance', 'check',            ['super_admin', 'manager']],
@@ -76,6 +77,7 @@ $isActive = static function (string $href) use ($path): bool {
     </button>
     <div class="hb-page-title"><?= esc($title ?? 'Dashboard') ?></div>
     <div class="ml-auto flex items-center gap-3">
+      <?= bell_link(site_url('admin/notifications')) ?>
       <span class="hidden sm:block text-right leading-tight">
         <span class="block text-[14px] font-semibold text-ink-900"><?= esc($user['name']) ?></span>
         <span class="block text-[12px] text-ink-400"><?= esc(role_label($role)) ?></span>
@@ -97,6 +99,7 @@ $isActive = static function (string $href) use ($path): bool {
 <script src="<?= base_url('assets/vendor/sweetalert2/sweetalert2.all.min.js') ?>"></script>
 <script src="<?= asset_v('assets/js/hb-ajax.js') ?>"></script>
 <script src="<?= asset_v('assets/js/hb-photo.js') ?>"></script>
+<script src="<?= asset_v('assets/js/hb-select.js') ?>"></script>
 <?= $this->renderSection('scripts') ?>
 </body>
 </html>

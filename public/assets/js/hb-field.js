@@ -79,8 +79,12 @@
     var fd = new FormData();
     fd.append('uid', it.uid); fd.append('type', it.type); fd.append('captured_ms', it.captured_ms);
     if (it.lat != null) { fd.append('lat', it.lat); fd.append('lng', it.lng); }
-    Object.keys(it.fields || {}).forEach(function (k) { fd.append(k, it.fields[k]); });
+    Object.keys(it.fields || {}).forEach(function (k) {
+      var v = it.fields[k];
+      if (Array.isArray(v)) v.forEach(function (x) { fd.append(k + '[]', x); }); else fd.append(k, v);
+    });
     if (it.photo) fd.append('photo', it.photo, 'photo.jpg');
+    Object.keys(it.files || {}).forEach(function (k) { fd.append(k, it.files[k], k + '.jpg'); });
     return fetch(BASE + 'field/sync/push', {
       method: 'POST', body: fd, credentials: 'same-origin',
       headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-HB-Sync': '1', 'Accept': 'application/json' }
@@ -330,7 +334,8 @@
         h += '<div class="hbf-card hbf-visit" id="v' + v.id + '"><div class="hbf-row"><h3>' + esc(v.name) + '</h3>' + badgeFor(v, q) + '</div>' +
           '<div class="hbf-muted">' + esc([v.sub || (v.type === 'chemist' ? 'Chemist' : 'Doctor'), v.area, v.from ? v.from + '-' + (v.to || '') : ''].filter(Boolean).join(' · ')) + '</div>' +
           (can && v.lat != null ? '<div class="hbf-distpill" data-d="' + v.id + '">Distance: waiting for GPS...</div>' : '') +
-          (v.status === 'completed' && v.done_at ? '<div class="hbf-muted">Visited ' + esc(v.done_at.slice(11, 16)) + (v.result ? ' · ' + esc(v.result) : '') + '</div>' : '') +
+          (v.status === 'completed' && v.done_at ? '<div class="hbf-muted">Visited ' + esc(v.done_at.slice(11, 16)) + (v.result ? ' · ' + esc(v.result) : '') + (v.with_manager ? ' · with manager' : '') + '</div>' : '') +
+          (q && q.fields.with_manager === '1' ? '<div class="hbf-muted">With manager</div>' : '') +
           (f ? '<div class="hbf-note bad">Not accepted: ' + esc(f.error) + ' <button class="hbf-link" data-dismiss="' + f.uid + '">Dismiss</button></div>' : '') +
           '<div class="hbf-actions">' +
           (can ? '<button class="hbf-btn sm" data-punch="' + v.id + '">Mark visited</button>' : '') +
@@ -358,13 +363,19 @@
     }
 
     function askResult(name) {
+      // Only a Field User can be joined by a manager; the switch always starts off (without manager).
+      var mgr = plan.user && plan.user.role === 'field_user'
+        ? '<label class="hbf-switch"><span id="swMgrText">Without manager</span><input type="checkbox" id="swMgr" role="switch"><i></i></label>' : '';
       return Swal.fire({
         title: name, confirmButtonText: 'Take photo', confirmButtonColor: '#21aa5b', showCancelButton: true,
-        html: '<div style="text-align:left"><label style="font-weight:700;font-size:13px">Result (optional)</label><select id="swRes" class="swal2-select" style="margin:4px 0 10px;width:100%">' +
+        didOpen: function () {
+          var c = $('#swMgr'); if (c) c.onchange = function () { $('#swMgrText').textContent = c.checked ? 'With manager' : 'Without manager'; };
+        },
+        html: '<div style="text-align:left">' + mgr + '<label style="font-weight:700;font-size:13px">Result (optional)</label><select id="swRes" class="swal2-select" style="margin:4px 0 10px;width:100%">' +
           '<option value="">Select result</option><option>Met doctor - interested</option><option>Met doctor - follow-up needed</option><option>Order booked</option><option>Doctor not available</option><option>Other</option></select>' +
           '<label style="font-weight:700;font-size:13px">Notes (optional)</label><textarea id="swNotes" class="swal2-textarea" style="margin:4px 0 0;width:100%" rows="2"></textarea></div>',
         preConfirm: function () {
-          return { result: $('#swRes').value, notes: $('#swNotes').value.trim() };
+          return { result: $('#swRes').value, notes: $('#swNotes').value.trim(), with_manager: $('#swMgr') && $('#swMgr').checked ? '1' : '0' };
         }
       }).then(function (r) { if (!r.isConfirmed) throw { cancel: true }; return r.value; });
     }
@@ -382,7 +393,7 @@
           if (v.lat != null) { d = dist(p.lat, p.lng, v.lat, v.lng); if (d > plan.settings.radius_m) throw { msg: 'You are ' + fmtDist(d) + ' from ' + v.name + '. Get within ' + plan.settings.radius_m + ' m to mark the visit.' }; }
           return askResult(v.name).then(function (form) {
             return capture('environment', 'Photo at ' + v.name).then(function (blob) {
-              return enqueue({ type: 'punch', label: 'Visit: ' + v.name, lat: p.lat, lng: p.lng, photo: blob, fields: { visit_id: v.id, party_id: v.party_id, ptype: v.type, result: form.result, notes: form.notes } });
+              return enqueue({ type: 'punch', label: 'Visit: ' + v.name, lat: p.lat, lng: p.lng, photo: blob, fields: { visit_id: v.id, party_id: v.party_id, ptype: v.type, result: form.result, notes: form.notes, with_manager: form.with_manager } });
             });
           });
         });
@@ -469,6 +480,120 @@
     document.addEventListener('hbf:synced', drawPending);
   }
 
+  // =====================================================  PAGE: new doctor / chemist (offline capable)
+  function pageParty() {
+    var form = $('#partyForm'); if (!form) return;
+    var type = form.getAttribute('data-type'), label = form.getAttribute('data-label');
+    var draftId = new URLSearchParams(location.search).get('draft'), draft = null, busy = false;
+    var photos = Array.prototype.slice.call(form.querySelectorAll('input[type=file]'));
+    // A reopened entry brings its own map pin, so the map must not jump to the current position.
+    var map = $('#map', form); if (draftId && map) map.setAttribute('data-nolocate', '');
+
+    function fire(el, name) { el.dispatchEvent(new Event(name, { bubbles: true })); }
+    function restore(it) {
+      Object.keys(it.fields).forEach(function (k) {
+        if (k === 'ptype') return;
+        var v = it.fields[k];
+        if (Array.isArray(v)) {
+          form.querySelectorAll('[name="' + k + '[]"]').forEach(function (c) { c.checked = v.indexOf(c.value) > -1; });
+          return;
+        }
+        var el = form.querySelector('[name="' + k + '"]'); if (!el) return;
+        var pills = el.type === 'hidden' && el.closest('[data-pills]');
+        if (pills) {
+          var input = pills.querySelector('.hb-pills-input');
+          v.split(',').filter(Boolean).forEach(function (t) { input.value = t; fire(input, 'change'); });
+        } else { el.value = v; if (el.tagName === 'SELECT') fire(el, 'change'); }
+      });
+      var lat = $('#lat', form); if (lat) fire(lat, 'change');
+      photos.forEach(function (p) {
+        if (!it.files || !it.files[p.name]) return;
+        p.required = false;
+        p.insertAdjacentHTML('afterend', '<div class="hbf-muted">Photo kept. Choose a new one only to replace it.</div>');
+      });
+    }
+    if (draftId) outAll().then(function (l) {
+      draft = l.filter(function (i) { return i.uid === draftId && i.type === 'party'; })[0] || null;
+      if (!draft) return;
+      restore(draft);
+      if (draft.error) alertBox('warning', 'Please correct and send again', draft.error);
+    });
+
+    function fields() {
+      var f = { ptype: type };
+      new FormData(form).forEach(function (v, k) {
+        if (typeof v !== 'string') return;
+        if (k.slice(-2) === '[]') { k = k.slice(0, -2); (f[k] = f[k] || []).push(v); } else f[k] = v.trim();
+      });
+      return f;
+    }
+    function problem() {
+      var bad = Array.prototype.filter.call(form.elements, function (el) { return el.willValidate && !el.checkValidity(); })[0];
+      if (!bad) return '';
+      var box = bad.closest('.hbf-field'), lab = box && box.querySelector('label');
+      var name = lab ? lab.textContent.replace('*', '').trim() : bad.name;
+      bad.scrollIntoView({ block: 'center' });
+      if (bad.name === 'lat' || bad.name === 'lng') return 'Please set the map pin.';
+      return name + ': ' + bad.validationMessage;
+    }
+    function leave() {
+      // Offline the list can only open from the saved copy, which needs the service worker.
+      if (navigator.onLine || (navigator.serviceWorker && navigator.serviceWorker.controller)) location.href = BASE + 'field/' + type;
+      else location.reload();
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (busy) return;
+      form.classList.add('hb-touched');
+      var msg = problem();
+      if (msg) return alertBox('warning', 'Please check', msg);
+      var btn = form.querySelector('[type=submit]'), data = fields(), files = {};
+      busy = true; btn.disabled = true;
+      var jobs = photos.map(function (p) {
+        if (p.files[0]) return shrink(p.files[0]).then(function (b) { files[p.name] = b; });
+        if (draft && draft.files && draft.files[p.name]) files[p.name] = draft.files[p.name];
+        return Promise.resolve();
+      });
+      var item = { type: 'party', label: label + ': ' + data[form.getAttribute('data-name')], fields: data, files: files };
+      Promise.all(jobs).then(function () { return enqueue(item); }).then(function (r) {
+        // Refused while online: the message is already shown and the form still holds everything.
+        if (r && !r.res.ok) return outDel(item.uid).then(function () { badge(); busy = false; btn.disabled = false; });
+        return (draft ? outDel(draft.uid) : Promise.resolve()).then(function () { badge(); setTimeout(leave, 1800); });
+      }).catch(function () {
+        busy = false; btn.disabled = false;
+        alertBox('error', 'Could not save', 'The photos could not be read or the phone storage is full. Please try again.');
+      });
+    });
+  }
+
+  // =====================================================  PAGE: doctor / chemist list (entries still on the phone)
+  function pageParties(root) {
+    var type = root.getAttribute('data-type');
+    function draw() {
+      outAll().then(function (l) {
+        root.innerHTML = l.filter(function (i) { return i.type === 'party' && i.fields.ptype === type; }).map(function (i) {
+          return '<div class="hbf-card"><div class="hbf-row"><h3>' + esc(i.label.replace(/^[^:]+: /, '')) + '</h3><span class="hb-badge hb-badge-' + (i.failed ? 'danger">Not accepted' : 'warning">Saved on device') + '</span></div>' +
+            '<div class="hbf-muted">' + esc(i.fields.area || '') + ' · ' + (i.failed ? 'needs correction' : navigator.onLine ? 'uploading...' : 'will upload when you are online') + '</div>' +
+            (i.failed ? '<div class="hbf-note bad">' + esc(i.error) + '</div>' : '') +
+            '<div class="hbf-actions">' + (i.failed ? '<a class="hbf-btn sm" href="' + BASE + 'field/' + type + '/new?draft=' + i.uid + '">Correct &amp; resend</a>' : '') +
+            '<button class="hbf-btn alt sm" data-del="' + i.uid + '">Remove</button></div></div>';
+        }).join('');
+      });
+    }
+    root.addEventListener('click', function (e) {
+      var d = e.target.closest('[data-del]'); if (!d) return;
+      Swal.fire({ icon: 'question', title: 'Delete this entry from the phone?', showCancelButton: true, confirmButtonColor: '#21aa5b' })
+        .then(function (r) { if (r.isConfirmed) outDel(d.getAttribute('data-del')).then(function () { badge(); draw(); }); });
+    });
+    document.addEventListener('hbf:synced', function (e) {
+      draw();
+      // Reload so a freshly uploaded entry appears in the server list.
+      if ((e.detail || []).some(function (x) { return x.item.type === 'party' && x.res.ok && x.item.fields.ptype === type; })) setTimeout(function () { location.reload(); }, 1200);
+    });
+    draw();
+  }
+
   // =====================================================  home widget
   function pageHome(root) {
     function draw(items) {
@@ -492,12 +617,13 @@
   try {
     if (navigator.onLine && !sessionStorage.getItem('hbf-warm')) {
       sessionStorage.setItem('hbf-warm', '1');
-      ['field', 'field/visits', 'field/attendance', 'field/sales/new', 'field/invoices', 'field/more'].forEach(function (p) { fetch(BASE + p, { credentials: 'same-origin', headers: { 'X-HB-Page': '1' } }).catch(function () {}); });
+      ['field', 'field/visits', 'field/attendance', 'field/sales/new', 'field/invoices', 'field/more', 'field/doctors', 'field/doctors/new', 'field/chemists', 'field/chemists/new'].forEach(function (p) { fetch(BASE + p, { credentials: 'same-origin', headers: { 'X-HB-Page': '1' } }).catch(function () {}); });
     }
   } catch (e) {}
 
   var root = document.getElementById('hbfRoot');
-  if (root) ({ attendance: pageAttendance, visits: pageVisits, sale: pageSale, home: pageHome })[PAGE] && ({ attendance: pageAttendance, visits: pageVisits, sale: pageSale, home: pageHome })[PAGE](root);
+  var pages = { attendance: pageAttendance, visits: pageVisits, sale: pageSale, home: pageHome, party: pageParty, parties: pageParties };
+  if (root && pages[PAGE]) pages[PAGE](root);
 
   /** Called on sign-out: remove everything that belongs to this device user. */
   window.HBF = {

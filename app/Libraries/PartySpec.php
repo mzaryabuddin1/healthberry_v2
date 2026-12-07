@@ -2,12 +2,15 @@
 
 namespace App\Libraries;
 
+use App\Controllers\Admin\Parties;
+
 /**
  * Single source of truth for the Doctor / Chemist form: used by the admin form,
  * the field-app form, validation and persistence.
  *
  * Field: [name, label, type, required, options]
- * Types: text, tel, email, number, textarea, days, time, datalist, pills (tag input), city (cities dropdown)
+ * Types: text, tel, email, number, textarea, days, time, datalist, pills (tag input), city (cities dropdown),
+ *        chemist (active chemists dropdown). For 'number' fields, options is the highest value allowed.
  */
 class PartySpec
 {
@@ -27,10 +30,12 @@ class PartySpec
                 ['specialty', 'Primary speciality', 'datalist', true, self::SPECIALITIES],
                 ['other_specialities', 'Other specialities', 'pills', false, self::SPECIALITIES],
                 ['qualification', 'Qualification (e.g. MBBS, FCPS)', 'text', false],
-                ['experience_years', 'Experience (years)', 'number', false],
-                ['contact', 'Contact / mobile', 'tel', true],
+                ['experience_years', 'Experience (years)', 'number', false, 79],
+                ['patients_per_day', 'No. of patients per day', 'number', false, 1000],
+                ['contact', 'Contact / mobile', 'tel', false],
                 ['email', 'Email', 'email', false],
                 ['clinic_name', 'Clinic / hospital name', 'text', true],
+                ['chemist_id', 'Chemist', 'chemist', false],
                 ['city', 'City', 'city', false],
                 ['area', 'Area', 'text', true],
                 ['address', 'Full address (optional)', 'textarea', false],
@@ -78,10 +83,13 @@ class PartySpec
                 $r[] = 'valid_email';
             }
             if ($f[2] === 'number') {
-                $r[] = 'is_natural|less_than[80]';
+                $r[] = 'is_natural|less_than_equal_to[' . $f[4] . ']';
             }
             if ($f[2] === 'text' || $f[2] === 'tel' || $f[2] === 'city') {
                 $r[] = 'max_length[191]';
+            }
+            if ($f[2] === 'chemist') {
+                $r[] = 'is_not_unique[chemists.id]';
             }
             $rules[$f[0]] = implode('|', $r);
         }
@@ -131,6 +139,53 @@ class PartySpec
             }
         }
         return mb_substr(implode(',', $seen), 0, 255);
+    }
+
+    /**
+     * New doctor / chemist requested from the field app. Field Users go to Manager review first;
+     * a Manager's own request goes straight to Super Admin.
+     *
+     * @param  array<string, mixed> $files uploaded photos keyed by field name
+     * @return array{ok: bool, message: string}
+     */
+    public static function submitRequest(string $type, array $post, array $files, array $me, string $clientUid): array
+    {
+        $c    = Parties::CFG[$type];
+        $db   = db_connect();
+        $name = $c['name'];
+
+        $validation = service('validation')->reset()->setRules(self::rules($type), self::messages($type));
+        if (! $validation->run($post)) {
+            return ['ok' => false, 'message' => implode(' ', $validation->getErrors())];
+        }
+        $row = self::collect($type, $post);
+        foreach ($c['photos'] as $ph) {
+            $row[$ph] = Hb::saveImage($files[$ph] ?? null, $type);
+        }
+        if (! $row[$c['photos'][0]] || ! $row[$c['photos'][1]]) {
+            return ['ok' => false, 'message' => 'Both photos are required (take them with your camera).'];
+        }
+
+        $dup = $db->table($c['table'])->select($name . ' AS n, area')->like($name, (string) $row[$name])->where('area', $row['area'])->get()->getRowArray();
+        $now = date('Y-m-d H:i:s');
+        $db->table($c['table'])->insert($row + [
+            'status' => $me['role'] === 'manager' ? 'super_admin_review' : 'manager_review',
+            'requested_by' => $me['id'], 'client_uid' => $clientUid, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $id = (int) $db->insertID();
+        if ($type === 'doctors') {
+            self::saveDoctorProducts($id, self::productIds($post));
+        }
+        audit($type, $id, 'requested');
+
+        \App\Libraries\Notify::approversOf((int) $me['id'], 'New ' . strtolower($c['label']) . ' to review', $row[$name] . ' was added by ' . $me['name'] . '.', 'admin/' . $type . '?status=' . ($me['role'] === 'manager' ? 'super_admin_review' : 'manager_review'));
+
+        $msg = $c['label'] . ' ' . $row[$name] . ' submitted for review.';
+        if ($dup) {
+            $msg .= ' Similar entry already exists: ' . $dup['n'] . ' (' . $dup['area'] . ').';
+        }
+
+        return ['ok' => true, 'message' => $msg];
     }
 
     /** Product ids posted from the doctor form (existing products only). */

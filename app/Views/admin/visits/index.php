@@ -28,7 +28,7 @@
       <td><?= esc($r['user_name']) ?><?= $r['is_self_plan'] ? ' <span class="hb-badge hb-badge-ink">self</span>' : '' ?></td>
       <td><?= esc($r['doctor_name'] ?? $r['chemist_name'] ?? '-') ?> <span class="hb-sub">(<?= $r['target_type'] ?>)</span></td>
       <td><?= $r['window_start'] ? esc(substr($r['window_start'], 0, 5) . '-' . substr((string) $r['window_end'], 0, 5)) : '-' ?></td>
-      <td><?= status_badge($r['status']) ?><?php if ($r['exception_status'] === 'pending'): ?> <span class="hb-badge hb-badge-warning">GPS exception</span><?php endif; ?>
+      <td><?= status_badge($r['status']) ?><?php if ($r['with_manager']): ?> <span class="hb-badge hb-badge-ink">With manager</span><?php endif; ?><?php if ($r['exception_status'] === 'pending'): ?> <span class="hb-badge hb-badge-warning">GPS exception</span><?php endif; ?>
         <?php if ($r['reject_reason']): ?><div class="hb-error"><?= esc($r['reject_reason']) ?></div><?php endif; ?></td>
       <td><?php if ($r['checkin_at']): ?><?= esc(date('d M H:i', strtotime($r['checkin_at']))) ?><div class="hb-sub"><?= round((float) $r['distance_m']) ?> m away</div>
         <?php foreach (['photo_nameplate', 'photo_clinic'] as $ph): if ($r[$ph]): ?><a target="_blank" href="<?= base_url($r[$ph]) ?>" style="color:var(--hb-primary);font-size:12px"><?= $ph === 'photo_nameplate' ? 'Nameplate' : 'Clinic' ?></a> <?php endif; endforeach; ?>

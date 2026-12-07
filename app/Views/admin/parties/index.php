@@ -33,6 +33,12 @@
           }
         ?>
         <?php if ($days || $t): ?><div class="hb-sub"><?= esc($days) ?><?= $t ? ' · ' . esc(implode(' / ', $t)) : '' ?></div><?php endif; ?>
+        <?php
+          $extra = [];
+          if (! empty($r['chemist_name'])) { $extra[] = 'Chemist: ' . $r['chemist_name']; }
+          if (isset($r['patients_per_day'])) { $extra[] = $r['patients_per_day'] . ' patients/day'; }
+        ?>
+        <?php if ($extra): ?><div class="hb-sub"><?= esc(implode(' · ', $extra)) ?></div><?php endif; ?>
         <?php if ($r['return_reason']): ?><div class="hb-error">Reason: <?= esc($r['return_reason']) ?></div><?php endif; ?></td>
       <td><?= esc($r['area']) ?><?php if ($r['lat']): ?><div class="hb-sub"><a target="_blank" rel="noopener" href="https://maps.google.com/?q=<?= $r['lat'] ?>,<?= $r['lng'] ?>" style="color:var(--hb-primary)">Map pin</a></div><?php endif; ?></td>
       <td><?= esc($r['contact']) ?></td>

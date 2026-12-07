@@ -22,9 +22,9 @@ class Dashboard extends BaseController
 
         if ($user['role'] === 'sales_user') {
             $data['stats'] = [
-                ['Awaiting verification', $db->table('invoices')->where('status', 'submitted')->countAllResults(), 'receipt'],
-                ['Verified (with manager)', $db->table('invoices')->where('status', 'verified')->countAllResults(), 'check'],
-                ['Returned by me', $db->table('invoices')->where('status', 'returned')->where('sales_user_id', $user['id'])->countAllResults(), 'arrow-left'],
+                ['Awaiting verification', $db->table('invoices')->where('status', 'submitted')->countAllResults(), 'receipt', 'Invoices sent from the field that nobody has verified yet.'],
+                ['Verified (with manager)', $db->table('invoices')->where('status', 'verified')->countAllResults(), 'check', 'Invoices already verified and now waiting for final approval.'],
+                ['Returned by me', $db->table('invoices')->where('status', 'returned')->where('sales_user_id', $user['id'])->countAllResults(), 'arrow-left', 'Invoices you sent back to the field user for correction.'],
             ];
             $data['queue'] = $db->table('invoices i')
                 ->select('i.*, u.name AS field_name, d.name AS doctor_name, c.shop_name AS chemist_name')
@@ -40,14 +40,13 @@ class Dashboard extends BaseController
         }
 
         $data['stats'] = [
-            ['Planned visits today', $visitQ()->where('visit_date', $today)->whereIn('status', ['planned', 'checked_in'])->countAllResults(), 'calendar'],
-            ['Completed this month', $visitQ()->where('visit_date >=', $monthStart)->where('status', 'completed')->countAllResults(), 'check'],
-            ['Missed this month', $visitQ()->where('visit_date >=', $monthStart)->where('status', 'missed')->countAllResults(), 'circle-alert'],
-            ['Pending self-plans', $user['role'] === 'super_admin' ? $db->table('visits')->where('status', 'pending_approval')->countAllResults() : 0, 'history'],
+            ['Planned visits today', $visitQ()->where('visit_date', $today)->whereIn('status', ['planned', 'checked_in'])->countAllResults(), 'calendar', "Doctor and chemist visits planned for today that are not finished yet."],
+            ['Completed this month', $visitQ()->where('visit_date >=', $monthStart)->where('status', 'completed')->countAllResults(), 'check', 'Doctor and chemist visits completed since the 1st of this month.'],
+            ['Missed this month', $visitQ()->where('visit_date >=', $monthStart)->where('status', 'missed')->countAllResults(), 'circle-alert', 'Visits planned this month whose date passed without a call.'],
+            ['Pending self-plans', $user['role'] === 'super_admin' ? $db->table('visits')->where('status', 'pending_approval')->countAllResults() : 0, 'history', 'Visits planned by field users themselves that are waiting for Super Admin approval.'],
         ];
 
-        $approvedQ = $invQ()->selectSum('total', 'amt')->where('status', 'approved')->where('DATE(approved_at) >=', $monthStart);
-        $data['sales_month'] = (float) ($approvedQ->get()->getRowArray()['amt'] ?? 0);
+        $data['kpi'] = $this->kpi($ids);
 
         $pendingDocs = $db->table('doctors')->where('status', $user['role'] === 'super_admin' ? 'super_admin_review' : 'manager_review')->countAllResults();
         $pendingInv  = $invQ()->where('status', $user['role'] === 'sales_user' ? 'submitted' : 'verified')->countAllResults();
@@ -59,13 +58,13 @@ class Dashboard extends BaseController
 
         // Top target progress for team (field users)
         $targets = [];
-        $q = $db->table('targets t')->select('t.*, u.name')->join('users u', 'u.id = t.user_id')
+        $q = $db->table('targets t')->select('t.*, u.name, u.role')->join('users u', 'u.id = t.user_id')
             ->where('t.period_start <=', $today)->where('t.period_end >=', $today);
         if ($ids !== null) {
             $q->whereIn('t.user_id', $ids);
         }
         foreach ($q->get()->getResultArray() as $t) {
-            $s = Hb::approvedSales((int) $t['user_id'], $t['period_start'], $t['period_end'], false);
+            $s = Hb::approvedSales((int) $t['user_id'], $t['period_start'], $t['period_end'], $t['role'] === 'manager');
             $t['achieved'] = $s;
             $t['percent']  = (float) $t['amount'] > 0 ? round($s / $t['amount'] * 100, 1) : 0;
             $targets[] = $t;
@@ -73,6 +72,35 @@ class Dashboard extends BaseController
         $data['targets'] = $targets;
 
         return view('admin/dashboard', $this->withTeam($data));
+    }
+
+    /** Headline numbers: active reps, today's doctor calls, this month's target vs sales, strength vs present. */
+    private function kpi(?array $ids): array
+    {
+        $db    = db_connect();
+        $today = date('Y-m-d');
+        $scope = static fn ($q, string $col) => $ids === null ? $q : $q->whereIn($col, $ids ?: [0]);
+
+        $people = $scope($db->table('users')->select('id, role')->whereIn('role', ['field_user', 'manager'])->where('is_active', 1), 'id')->get()->getResultArray();
+        $all    = array_map('intval', array_column($people, 'id'));
+        $reps   = array_map('intval', array_column(array_filter($people, static fn ($u) => $u['role'] === 'field_user'), 'id'));
+
+        $called = $scope($db->table('visits')->select('assigned_to, doctor_id')->distinct()->where('visit_date', $today)->where('target_type', 'doctor')->whereIn('status', ['checked_in', 'completed']), 'assigned_to')->get()->getResultArray();
+        $sales  = $scope($db->table('invoices')->selectSum('total', 'amt')->where('status', 'approved')->where('approved_at >=', date('Y-m-01 00:00:00')), 'field_user_id')->get()->getRowArray();
+
+        $holiday = \App\Libraries\UserStats::holidays($today, $today)[$today] ?? (\App\Libraries\UserStats::isWeeklyOff($today) ? 'Weekly off' : null);
+
+        return [
+            'reps'     => count($reps),
+            'reps_out' => count(array_intersect($reps, array_map('intval', array_column($called, 'assigned_to')))),
+            'calls'    => count($called),
+            'planned'  => $scope($db->table('visits')->where('visit_date', $today)->where('target_type', 'doctor')->whereIn('status', ['planned', 'checked_in', 'completed', 'missed']), 'assigned_to')->countAllResults(),
+            'target'   => Hb::monthTarget(date('Y-m'), $ids),
+            'sales'    => (float) ($sales['amt'] ?? 0),
+            'strength' => count($all),
+            'present'  => $all ? $db->table('attendance')->whereIn('user_id', $all)->where('att_date', $today)->countAllResults() : 0,
+            'day_off'  => $holiday,
+        ];
     }
 
     private const TEAM_PAGE = 12;

@@ -120,6 +120,7 @@ class Gifts extends BaseController
             'status' => 'assigned', 'qty' => $qty, 'approved_by' => current_user()['id'], 'approved_at' => $now, 'updated_at' => $now,
         ]);
         audit('gift', $id, 'approved', $qty < (int) $g['qty'] ? "approved $qty of {$g['qty']}" : null);
+        \App\Libraries\Notify::to((int) $g['field_user_id'], 'Gift request approved', $qty . ' unit(s) are now in your account.', 'admin/gifts', 'field/gifts');
 
         return redirect()->back()->with('success', 'Request approved. The gifts are now in the field user\'s account.');
     }
@@ -133,6 +134,7 @@ class Gifts extends BaseController
         }
         db_connect()->table('gift_requests')->where('id', $id)->update(['status' => 'rejected', 'reason' => $reason, 'updated_at' => date('Y-m-d H:i:s')]);
         audit('gift', $id, 'rejected', $reason);
+        \App\Libraries\Notify::to((int) $g['field_user_id'], 'Gift request rejected', $reason, 'admin/gifts', 'field/gifts');
 
         return redirect()->back()->with('success', 'Request rejected.');
     }

@@ -25,6 +25,9 @@ class Parties extends BaseController
         $c  = self::CFG[$type];
         $db = db_connect();
         $q  = $db->table($c['table'] . ' t')->select('t.*, u.name AS requester')->join('users u', 'u.id = t.requested_by', 'left');
+        if ($type === 'doctors') {
+            $q->select('ch.shop_name AS chemist_name')->join('chemists ch', 'ch.id = t.chemist_id', 'left');
+        }
 
         if ($type === 'doctors') {
             $q->where('t.merged_into', null);   // merged duplicates stay in history only
@@ -104,6 +107,9 @@ class Parties extends BaseController
             PartySpec::saveDoctorProducts($newId, PartySpec::productIds($p));
         }
         audit($type, $newId, 'created');
+        if ($me['role'] === 'manager') {
+            \App\Libraries\Notify::role('super_admin', 'New ' . strtolower($c['label']) . ' to approve', $row[$c['name']] . ' was added by ' . $me['name'] . '.', 'admin/' . $type . '?status=super_admin_review');
+        }
 
         $msg = $c['label'] . ' added' . ($row['status'] === 'active' ? ' and active.' : ' and sent to Super Admin for approval.');
         if ($dup) {
@@ -164,6 +170,14 @@ class Parties extends BaseController
 
         $db->table($c['table'])->where('id', $id)->update($upd);
         audit($type, $id, $action, $reason ?: null);
+        $label = $row[$c['name']] ?? $c['label'];
+        $verb  = ['approve' => 'approved', 'return' => 'returned for changes', 'reject' => 'rejected', 'deactivate' => 'deactivated', 'reactivate' => 'reactivated'][$action] ?? $action;
+        if ($action === 'approve' && ($upd['status'] ?? '') === 'super_admin_review') {
+            \App\Libraries\Notify::role('super_admin', 'New ' . strtolower($c['label']) . ' to approve', $label . ' was approved by ' . $me['name'] . ' and needs your approval.', 'admin/' . $type . '?status=super_admin_review');
+            \App\Libraries\Notify::to((int) $row['requested_by'], ucfirst($c['label']) . ' approved by manager', $label . ' now waits for Super Admin.', 'admin/' . $type, 'field/' . $type);
+        } elseif (in_array($action, ['approve', 'return', 'reject'], true)) {
+            \App\Libraries\Notify::to((int) $row['requested_by'], ucfirst($c['label']) . ' ' . $verb, $label . ($reason !== '' ? ' - ' . $reason : ''), 'admin/' . $type, 'field/' . $type);
+        }
         return redirect()->back()->with('success', $c['label'] . ' updated.');
     }
 }

@@ -59,6 +59,7 @@ class Targets extends BaseController
             'amount' => $p['amount'], 'set_by' => current_user()['id'], 'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s'),
         ]);
         audit('target', (int) $db->insertID(), 'created');
+        \App\Libraries\Notify::to((int) $p['user_id'], 'New sales target', money($p['amount']) . ' for ' . date('d M', strtotime($p['period_start'])) . ' - ' . date('d M', strtotime($p['period_end'])) . '.', 'admin/targets', 'field');
         return redirect()->to('/admin/targets')->with('success', 'Target saved.');
     }
 }

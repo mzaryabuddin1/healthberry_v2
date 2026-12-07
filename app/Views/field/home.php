@@ -11,6 +11,25 @@
 
 <div id="hbfRoot"></div>
 
+<?php foreach ($targets as $t):
+    $upcoming = $t['period_start'] > date('Y-m-d');
+    $reached  = $t['percent'] >= 100; ?>
+  <div class="hbf-card hbf-target">
+    <div class="hbf-row"><h3><?= icon('target', 18) ?> Sales target</h3><b class="pct"><?= $t['percent'] ?>%</b></div>
+    <div class="hbf-muted"><?= esc(date('d M', strtotime($t['period_start']))) ?> - <?= esc(date('d M Y', strtotime($t['period_end']))) ?><?= $upcoming ? ' · starts soon' : '' ?></div>
+    <div class="hb-progress" style="margin:10px 0"><span style="width:<?= min(100, $t['percent']) ?>%"></span></div>
+    <div class="hbf-kv"><span>Target</span><b><?= money($t['amount']) ?></b></div>
+    <div class="hbf-kv"><span>Completed (approved sales)</span><b><?= money($t['achieved']) ?></b></div>
+    <div class="hbf-kv"><span>Remaining</span><b><?= $reached ? 'Target completed' : money($t['remaining']) ?></b></div>
+  </div>
+<?php endforeach; ?>
+<?php if (! $targets): ?>
+  <div class="hbf-card hbf-target">
+    <h3><?= icon('target', 18) ?> Sales target</h3>
+    <div class="hbf-muted">No sales target is set for you right now.</div>
+  </div>
+<?php endif; ?>
+
 <div class="hbf-card hbf-install" data-install style="align-items:center;gap:10px">
   <div style="flex:1"><b>Install Healthberry Track</b><div class="hbf-muted">Add to your home screen for quick access.</div></div>
   <button class="hbf-btn sm" data-install-btn><?= icon('download', 16) ?> Install</button>
@@ -22,14 +41,6 @@
   <a class="hbf-tile" href="<?= site_url('field/gifts') ?>"><div class="ico"><?= icon('gift') ?></div><b><?= $gifts ?></b><span>Gifts with you</span></a>
   <a class="hbf-tile" href="<?= site_url('field/doctors') ?>"><div class="ico"><?= icon('users') ?></div><b><?= icon('plus', 20) ?></b><span>Doctors &amp; chemists</span></a>
 </div>
-
-<?php foreach ($targets as $t): ?>
-  <div class="hbf-card">
-    <div class="hbf-row"><h3>Sales target</h3><b style="color:var(--hb-primary)"><?= $t['percent'] ?>%</b></div>
-    <div class="hb-progress" style="margin:8px 0"><span style="width:<?= min(100, $t['percent']) ?>%"></span></div>
-    <div class="hbf-row hbf-muted"><span><?= money($t['achieved']) ?> approved</span><span>of <?= money($t['amount']) ?></span></div>
-  </div>
-<?php endforeach; ?>
 
 <h3 style="margin:16px 2px 8px;font-size:16px;color:#383838">Today's visits</h3>
 <?php foreach ($visits as $v): ?>

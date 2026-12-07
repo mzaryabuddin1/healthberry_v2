@@ -41,6 +41,7 @@ $on = static fn (string $h) => $h === 'field' ? $path === 'field' : str_starts_w
     <?php endif; ?>
     <h1><?= esc($title ?? 'Healthberry Track') ?></h1>
     <span id="hbfSync" class="hbf-syncbadge" style="display:none"></span>
+    <?= bell_link(site_url('field/notifications'), 'hb-bell light') ?>
   </header>
 
   <div class="hbf-body">
@@ -79,6 +80,7 @@ $on = static fn (string $h) => $h === 'field' ? $path === 'field' : str_starts_w
 <script src="<?= asset_v('assets/js/hb-ajax.js') ?>"></script>
 <script src="<?= asset_v('assets/js/hb-field.js') ?>"></script>
 <script src="<?= asset_v('assets/js/hb-photo.js') ?>"></script>
+<script src="<?= asset_v('assets/js/hb-select.js') ?>"></script>
 <?= $this->renderSection('scripts') ?>
 </body>
 </html>

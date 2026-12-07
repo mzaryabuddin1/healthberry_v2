@@ -1,24 +1,61 @@
 <?= $this->extend('layouts/admin') ?>
 <?= $this->section('content') ?>
 
+<?php if (isset($kpi)):
+  $salesPct   = $kpi['target'] > 0 ? round($kpi['sales'] / $kpi['target'] * 100) : null;
+  $presentPct = $kpi['strength'] ? round($kpi['present'] / $kpi['strength'] * 100) : 0;
+?>
+<div class="hb-grid hb-grid-kpi" style="margin-bottom:16px">
+  <div class="hb-card hb-kpi">
+    <?= info_tip('Field users whose account is active. The line below shows how many of them have made at least one doctor call today.') ?>
+    <div class="lbl">Active field reps</div>
+    <div class="num"><?= $kpi['reps'] ?></div>
+    <div class="sub"><?= $kpi['reps_out'] ?> made a call today</div>
+  </div>
+  <div class="hb-card hb-kpi">
+    <?= info_tip("Doctors visited today (checked in or completed). The same doctor visited twice by the same person counts once. Chemist visits are not included.") ?>
+    <div class="lbl">Today's doctor calls</div>
+    <div class="num"><?= $kpi['calls'] ?></div>
+    <div class="sub"><?= $kpi['planned'] ?> doctor <?= $kpi['planned'] === 1 ? 'visit' : 'visits' ?> planned today</div>
+  </div>
+  <div class="hb-card hb-kpi">
+    <?= info_tip("Approved sales since the 1st of this month against this month's target. A manager's target covers the team, so team members' targets are not added on top of it.") ?>
+    <div class="lbl">Monthly sales vs target</div>
+    <div class="num"><?= money($kpi['sales']) ?></div>
+    <?php if ($salesPct !== null): ?>
+      <div class="sub">of <?= money($kpi['target']) ?> target (<?= $salesPct ?>%)</div>
+      <div class="hb-progress"><span style="width:<?= min(100, $salesPct) ?>%"></span></div>
+    <?php else: ?>
+      <div class="sub">No target set for this month. <a href="<?= site_url('admin/targets') ?>" style="color:var(--hb-primary)">Set one</a></div>
+    <?php endif; ?>
+  </div>
+  <div class="hb-card hb-kpi">
+    <?= info_tip('Total strength is every active field user and manager. Present means they have marked attendance today.') ?>
+    <div class="lbl">Present vs total strength</div>
+    <div class="num"><?= $kpi['present'] ?> <small>/ <?= $kpi['strength'] ?></small></div>
+    <div class="sub"><?= $kpi['strength'] - $kpi['present'] ?> not marked (<?= $presentPct ?>% present)<?= $kpi['day_off'] ? ' · ' . esc($kpi['day_off']) : '' ?></div>
+    <div class="hb-progress"><span style="width:<?= $presentPct ?>%"></span></div>
+  </div>
+</div>
+<div class="hb-card" style="margin-bottom:16px">
+  <h2 class="hb-cardtitle">Monthly sales vs target <small>(last 6 months, PKR)</small> <?= info_tip('Approved sales of each month beside the target for that month. A target that runs over several months is split by the number of days in each.') ?></h2>
+  <div id="cSalesTarget" style="min-height:280px"></div>
+</div>
+<?php endif; ?>
+
 <div class="hb-grid hb-grid-4" style="margin-bottom:16px">
-  <?php foreach ($stats as [$label, $num, $ico]): ?>
+  <?php foreach ($stats as [$label, $num, $ico, $tip]): ?>
     <div class="hb-card hb-stat">
+      <?= info_tip($tip) ?>
       <div class="ico"><i data-lucide="<?= $ico ?>" class="h-5 w-5"></i></div>
       <div><div class="num"><?= (int) $num ?></div><div class="lbl"><?= esc($label) ?></div></div>
     </div>
   <?php endforeach; ?>
-  <?php if (isset($sales_month)): ?>
-    <div class="hb-card hb-stat">
-      <div class="ico"><i data-lucide="dollar-sign" class="h-5 w-5"></i></div>
-      <div><div class="num"><?= money($sales_month) ?></div><div class="lbl">Approved sales this month</div></div>
-    </div>
-  <?php endif; ?>
 </div>
 
 <?php if ($role === 'sales_user'): ?>
   <div class="hb-card hb-card-flush">
-    <div class="hb-card-head"><h2>Invoices</h2><a class="hb-btn hb-btn-outline hb-btn-sm" href="<?= site_url('admin/invoices') ?>">View all</a></div>
+    <div class="hb-card-head"><h2>Invoices <?= info_tip('The latest invoices. The ones waiting for your verification are listed first.') ?></h2><a class="hb-btn hb-btn-outline hb-btn-sm" href="<?= site_url('admin/invoices') ?>">View all</a></div>
     <div class="hb-table-wrap">
       <table class="hb-table">
         <thead><tr><th>Invoice</th><th>Field user</th><th>Party</th><th>Total</th><th>Status</th><th></th></tr></thead>
@@ -36,7 +73,7 @@
 <?php else: ?>
   <div class="hb-grid hb-grid-2">
     <div class="hb-card">
-      <h2 style="font-size:16px;font-weight:700;margin:0 0 12px">Waiting for you</h2>
+      <h2 class="hb-cardtitle">Waiting for you <?= info_tip('Items that need your decision. Click a line to open the list.') ?></h2>
       <?php foreach ($approvals as [$label, $n, $url]): ?>
         <a href="<?= $url ?>" style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgb(var(--surface-line));text-decoration:none;color:inherit">
           <span><?= esc($label) ?></span><span class="hb-badge <?= $n ? 'hb-badge-warning' : 'hb-badge-ink' ?>"><?= (int) $n ?></span>
@@ -44,7 +81,7 @@
       <?php endforeach; ?>
     </div>
     <div class="hb-card">
-      <h2 style="font-size:16px;font-weight:700;margin:0 0 12px">Target progress (current period)</h2>
+      <h2 class="hb-cardtitle">Target progress (current period) <?= info_tip('Approved sales of each person against their running target. For a manager the sales of the whole team count.') ?></h2>
       <?php foreach ($targets as $t): ?>
         <div style="margin-bottom:14px">
           <div style="display:flex;justify-content:space-between;font-size:14px"><b><?= esc($t['name']) ?></b><span><?= money($t['achieved']) ?> / <?= money($t['amount']) ?> (<?= $t['percent'] ?>%)</span></div>
@@ -61,31 +98,31 @@
   <section>
     <h2 class="hb-sectitle"><span class="dot" style="background:#21aa5b"></span> Sales</h2>
     <div class="hb-pgrid three">
-      <div class="hb-card"><h3 class="hb-ptitle">Sales by month <small>(PKR)</small></h3><div class="hb-chartbox"><div id="cSalesMonth"></div></div></div>
-      <div class="hb-card"><h3 class="hb-ptitle">Top sellers this month</h3><div class="hb-chartbox"><div id="cSalesTop"></div></div><div class="hb-chartnote" data-empty="cSalesTop">No approved sales yet this month.</div></div>
-      <div class="hb-card"><h3 class="hb-ptitle">Invoice pipeline <small>(this month)</small></h3><div class="hb-chartbox"><div id="cPipe"></div></div><div class="hb-chartnote" data-empty="cPipe">No invoices yet this month.</div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Sales by month <small>(PKR)</small> <?= info_tip('Approved sales per month, beside everything entered (all invoices except drafts and rejected).') ?></h3><div class="hb-chartbox"><div id="cSalesMonth"></div></div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Top sellers this month <?= info_tip('People with the highest approved sales since the 1st of this month (top 8).') ?></h3><div class="hb-chartbox"><div id="cSalesTop"></div></div><div class="hb-chartnote" data-empty="cSalesTop">No approved sales yet this month.</div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Invoice pipeline <small>(this month)</small> <?= info_tip('Invoices created this month grouped by the stage they are at now.') ?></h3><div class="hb-chartbox"><div id="cPipe"></div></div><div class="hb-chartnote" data-empty="cPipe">No invoices yet this month.</div></div>
     </div>
   </section>
   <section>
     <h2 class="hb-sectitle"><span class="dot" style="background:#3b82f6"></span> Field activity</h2>
     <div class="hb-pgrid two-one">
-      <div class="hb-card"><h3 class="hb-ptitle">Valid doctor calls <small>(last 14 days)</small></h3><div class="hb-chartbox"><div id="cCalls"></div></div></div>
-      <div class="hb-card"><h3 class="hb-ptitle">Visit outcomes <small>(this month)</small></h3><div class="hb-chartbox"><div id="cVisits"></div></div><div class="hb-chartnote" data-empty="cVisits">No visits this month.</div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Valid doctor calls <small>(last 14 days)</small> <?= info_tip('Doctors visited per day. The same doctor visited twice by the same person on one day counts once.') ?></h3><div class="hb-chartbox"><div id="cCalls"></div></div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Visit outcomes <small>(this month)</small> <?= info_tip('This month\'s visits grouped by status: completed, planned, missed, cancelled and so on.') ?></h3><div class="hb-chartbox"><div id="cVisits"></div></div><div class="hb-chartnote" data-empty="cVisits">No visits this month.</div></div>
     </div>
   </section>
   <section>
     <h2 class="hb-sectitle"><span class="dot" style="background:#f59e0b"></span> Attendance</h2>
     <div class="hb-pgrid two-one">
-      <div class="hb-card"><h3 class="hb-ptitle">Attendance rate <small>(% present, working days)</small></h3><div class="hb-chartbox"><div id="cAtt"></div></div></div>
-      <div class="hb-card"><h3 class="hb-ptitle">Today by team</h3><div class="hb-chartbox"><div id="cTeams"></div></div><div class="hb-chartnote" data-empty="cTeams">No field users yet.</div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Attendance rate <small>(% present, working days)</small> <?= info_tip('Share of field staff who marked attendance each day. Weekly off days and holidays are left blank.') ?></h3><div class="hb-chartbox"><div id="cAtt"></div></div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Today by team <?= info_tip('For each team, how many people have marked attendance today and how many have not.') ?></h3><div class="hb-chartbox"><div id="cTeams"></div></div><div class="hb-chartnote" data-empty="cTeams">No field users yet.</div></div>
     </div>
   </section>
   <section>
     <h2 class="hb-sectitle"><span class="dot" style="background:#8b5cf6"></span> Doctors &amp; gifts</h2>
     <div class="hb-pgrid three">
-      <div class="hb-card"><h3 class="hb-ptitle">Doctors added <small>(per month)</small></h3><div class="hb-chartbox"><div id="cDocs"></div></div></div>
-      <div class="hb-card"><h3 class="hb-ptitle">Doctors by city <small>(active)</small></h3><div class="hb-chartbox"><div id="cCities"></div></div><div class="hb-chartnote" data-empty="cCities">Cities appear once doctors are added with a city.</div></div>
-      <div class="hb-card"><h3 class="hb-ptitle">Gifts given <small>(last 90 days)</small></h3><div class="hb-chartbox"><div id="cGifts"></div></div><div class="hb-chartnote" data-empty="cGifts">No gifts handed over yet.</div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Doctors added <small>(per month)</small> <?= info_tip('New doctor records created in each of the last six months.') ?></h3><div class="hb-chartbox"><div id="cDocs"></div></div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Doctors by city <small>(active)</small> <?= info_tip('The cities with the most active doctors (top 8).') ?></h3><div class="hb-chartbox"><div id="cCities"></div></div><div class="hb-chartnote" data-empty="cCities">Cities appear once doctors are added with a city.</div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Gifts given <small>(last 90 days)</small> <?= info_tip('Gift items handed to doctors or chemists in the last 90 days.') ?></h3><div class="hb-chartbox"><div id="cGifts"></div></div><div class="hb-chartnote" data-empty="cGifts">No gifts handed over yet.</div></div>
     </div>
   </section>
 </div>
@@ -118,13 +155,24 @@
   if (more) io.observe(end);
 })();
 </script>
+
+<div class="hb-card" style="margin-top:24px">
+  <h2 class="hb-cardtitle">Live doctor calls <small>(latest 30)</small> <?= info_tip('Where the 30 most recent doctor calls were made. Each blinking circle is one call: click it to see the doctor, the person and the time. The map refreshes every minute.') ?></h2>
+  <div class="hb-sub" id="liveStatus" style="margin-bottom:8px">Loading…</div>
+  <div id="liveMap" class="hb-livemap" data-url="<?= site_url('admin/live-calls') ?>"></div>
+</div>
 <?php endif; ?>
 
+<?= $this->endSection() ?>
+<?= $this->section('head') ?>
+<?php if ($role !== 'sales_user'): ?><link rel="stylesheet" href="<?= base_url('assets/vendor/leaflet/leaflet.css') ?>"><?php endif; ?>
 <?= $this->endSection() ?>
 <?= $this->section('scripts') ?>
 <?php if ($role !== 'sales_user'): ?>
 <script src="<?= base_url('assets/vendor/apexcharts/apexcharts.min.js') ?>"></script>
 <script src="<?= asset_v('assets/js/hb-charts.js') ?>"></script>
 <script src="<?= asset_v('assets/js/hb-dash.js') ?>"></script>
+<script src="<?= base_url('assets/vendor/leaflet/leaflet.js') ?>"></script>
+<script src="<?= asset_v('assets/js/hb-livemap.js') ?>"></script>
 <?php endif; ?>
 <?= $this->endSection() ?>

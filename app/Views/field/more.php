@@ -26,6 +26,10 @@
 <a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/progress') ?>"><?= icon('target', 18) ?> My progress</a>
 <a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/attendance') ?>"><?= icon('clock', 18) ?> Attendance</a>
 <a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/catalogue') ?>"><?= icon('pill', 18) ?> Product catalogue</a>
+<?php if ($me['role'] === 'manager'): ?>
+<a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/doctors') ?>"><?= icon('user', 18) ?> Doctors (add new)</a>
+<a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/chemists') ?>"><?= icon('package', 18) ?> Chemists (add new)</a>
+<?php endif; ?>
 <a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/gifts') ?>"><?= icon('gift', 18) ?> My gifts</a>
 <?php if ($me['role'] === 'manager'): ?><a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('admin') ?>">Open back office</a><?php endif; ?>
 <a class="hbf-btn danger" data-logout href="<?= site_url('logout') ?>"><?= icon('log-out', 18) ?> Sign out</a>

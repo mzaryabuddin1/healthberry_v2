@@ -17,6 +17,7 @@
     .then(function (d) {
       var s = d.sales, f = d.field, a = d.attendance, n = d.network;
 
+      C.bar('cSalesTarget', s.months, [{ name: 'Target', data: s.target, color: C.AMBER }, { name: 'Approved sales', data: s.approved, color: C.G }], { legend: true, yfmt: C.k, height: 280 });
       C.bar('cSalesMonth', s.months, [{ name: 'Approved', data: s.approved, color: C.G }, { name: 'Entered', data: s.entered, color: C.G2 }], { legend: true, yfmt: C.k });
       if (!empty('cSalesTop', !s.top.data.length)) C.bar('cSalesTop', s.top.labels, [{ name: 'Approved sales', data: s.top.data, color: C.G }], { horizontal: true, yfmt: C.k });
       if (!empty('cPipe', !s.pipeline.data.length)) C.donut('cPipe', s.pipeline.labels, s.pipeline.data);

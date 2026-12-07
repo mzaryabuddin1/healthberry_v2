@@ -6,7 +6,8 @@
 $ui   = $ui ?? 'hb';
 $row  = $row ?? null;
 $mob  = $ui === 'hbf';
-$val  = static fn (string $k) => old($k, $row[$k] ?? '');
+$defaults = $defaults ?? [];   // values pre-filled on a new record
+$val  = static fn (string $k) => old($k, $row[$k] ?? $defaults[$k] ?? '');
 $req  = '<span class="req" title="Required">*</span>';
 $photoLabels = ['nameplate_photo' => 'Nameplate photo', 'clinic_photo' => 'Clinic photo', 'shop_photo' => 'Shop photo'];
 $photoRequired = $mob;   // on site: camera photos are mandatory for Field Users
@@ -31,10 +32,17 @@ $photoRequired = $mob;   // on site: camera photos are mandatory for Field Users
           <datalist id="dl_<?= $name ?>"><?php foreach ($opts as $o): ?><option value="<?= esc($o) ?>"><?php endforeach; ?></datalist>
         </div>
       <?php elseif ($type === 'city'): $cur = (string) $val($name); $found = false; ?>
-        <select class="<?= $ui ?>-select" id="f_<?= $name ?>" name="<?= $name ?>" <?= $required ? 'required' : '' ?>>
+        <select class="<?= $ui ?>-select" id="f_<?= $name ?>" name="<?= $name ?>" data-search <?= $required ? 'required' : '' ?>>
           <option value="">Select city</option>
           <?php foreach (city_options() as $prov => $cs): ?><optgroup label="<?= esc($prov) ?>"><?php foreach ($cs as $cn): if ($cn === $cur) $found = true; ?><option value="<?= esc($cn) ?>" <?= $cn === $cur ? 'selected' : '' ?>><?= esc($cn) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?>
           <?php if ($cur !== '' && ! $found): ?><option value="<?= esc($cur) ?>" selected><?= esc($cur) ?></option><?php endif; ?>
+        </select>
+      <?php elseif ($type === 'chemist'): $cur = (string) $val($name);
+          // Active chemists, plus the one already linked even if it is no longer active.
+          $list = db_connect()->table('chemists')->select('id, shop_name, area')->groupStart()->where('status', 'active')->orWhere('id', (int) $cur)->groupEnd()->orderBy('shop_name')->get()->getResultArray(); ?>
+        <select class="<?= $ui ?>-select" id="f_<?= $name ?>" name="<?= $name ?>" data-search <?= $required ? 'required' : '' ?>>
+          <option value="">Select chemist</option>
+          <?php foreach ($list as $ch): ?><option value="<?= $ch['id'] ?>" <?= (string) $ch['id'] === $cur ? 'selected' : '' ?>><?= esc($ch['shop_name']) ?><?= $ch['area'] ? ' - ' . esc($ch['area']) : '' ?></option><?php endforeach; ?>
         </select>
       <?php elseif ($type === 'datalist'): ?>
         <input class="<?= $ui ?>-input" id="f_<?= $name ?>" name="<?= $name ?>" list="dl_<?= $name ?>" value="<?= esc($val($name)) ?>" <?= $required ? 'required' : '' ?> autocomplete="off" placeholder="Select or type">
@@ -42,7 +50,7 @@ $photoRequired = $mob;   // on site: camera photos are mandatory for Field Users
       <?php else: ?>
         <input class="<?= $ui ?>-input" id="f_<?= $name ?>" name="<?= $name ?>" type="<?= $type === 'tel' ? 'tel' : $type ?>"
           value="<?= esc($type === 'time' ? substr((string) $val($name), 0, 5) : $val($name)) ?>" <?= $required ? 'required' : '' ?>
-          <?= $type === 'number' ? 'min="0" max="79"' : '' ?>>
+          <?= $type === 'number' ? 'min="0" max="' . (int) $opts . '" step="1" inputmode="numeric"' : '' ?>>
       <?php endif; ?>
     </div>
   <?php endforeach; ?>
