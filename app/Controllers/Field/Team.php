@@ -31,6 +31,7 @@ class Team extends BaseController
         return view('field/team', [
             'title' => 'My team', 'hbf' => '', 'members' => $members, 'today' => $today, 'me' => $me,
             'pendingInv' => db_connect()->table('invoices')->whereIn('field_user_id', Hb::scopeUserIds($me))->whereIn('status', ['submitted', 'verified'])->countAllResults(),
+            'pendingLeave' => db_connect()->table('leaves')->whereIn('user_id', array_column($members, 'id') ?: [0])->where('status', 'pending')->countAllResults(),
             'goal' => Hb::dailyTarget(), 'holiday' => reset($holiday) ?: null, 'team' => $team,
         ]);
     }

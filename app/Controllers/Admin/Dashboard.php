@@ -50,9 +50,18 @@ class Dashboard extends BaseController
 
         $pendingDocs = $db->table('doctors')->where('status', $user['role'] === 'super_admin' ? 'super_admin_review' : 'manager_review')->countAllResults();
         $pendingInv  = $invQ()->where('status', $user['role'] === 'sales_user' ? 'submitted' : 'verified')->countAllResults();
+        // A manager decides their team's requests, not their own.
+        $scopeLeave = static function () use ($db, $ids, $user) {
+            $q = $db->table('leaves')->where('status', 'pending');
+            if ($ids !== null) {
+                $q->whereIn('user_id', array_values(array_diff($ids, [$user['id']])) ?: [0]);
+            }
+            return $q->countAllResults();
+        };
         $data['approvals'] = [
             ['Doctor approvals', $pendingDocs, site_url('admin/doctors?status=' . ($user['role'] === 'super_admin' ? 'super_admin_review' : 'manager_review'))],
             ['Invoices to approve', $pendingInv, site_url('admin/invoices?status=verified')],
+            ['Leave requests', $scopeLeave(), site_url('admin/leaves?status=pending')],
             ['GPS exceptions', $visitQ()->where('exception_status', 'pending')->countAllResults(), site_url('admin/visits?exception=1')],
         ];
 
@@ -90,6 +99,9 @@ class Dashboard extends BaseController
 
         $holiday = \App\Libraries\UserStats::holidays($today, $today)[$today] ?? (\App\Libraries\UserStats::isWeeklyOff($today) ? 'Weekly off' : null);
 
+        $present = $all ? array_map('intval', array_column($db->table('attendance')->select('user_id')->whereIn('user_id', $all)->where('att_date', $today)->get()->getResultArray(), 'user_id')) : [];
+        $leave   = count(array_diff(array_keys(\App\Libraries\Leaves::on($today, $all)), $present));
+
         return [
             'reps'     => count($reps),
             'reps_out' => count(array_intersect($reps, array_map('intval', array_column($called, 'assigned_to')))),
@@ -98,7 +110,8 @@ class Dashboard extends BaseController
             'target'   => Hb::monthTarget(date('Y-m'), $ids),
             'sales'    => (float) ($sales['amt'] ?? 0),
             'strength' => count($all),
-            'present'  => $all ? $db->table('attendance')->whereIn('user_id', $all)->where('att_date', $today)->countAllResults() : 0,
+            'present'  => count($present),
+            'leave'    => $leave,
             'day_off'  => $holiday,
         ];
     }

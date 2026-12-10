@@ -9,6 +9,7 @@ $nav = [
     ['admin/users',      'Users',      'users',            ['super_admin', 'manager']],
     ['admin/teams',      'Teams',      'users',            ['super_admin']],
     ['admin/attendance', 'Attendance', 'check',            ['super_admin', 'manager']],
+    ['admin/leaves',     'Leave',      'calendar',         ['super_admin', 'manager']],
     ['admin/doctors',    'Doctors',    'user',      ['super_admin', 'manager']],
     ['admin/chemists',   'Chemists',   'store',            ['super_admin', 'manager']],
     ['admin/products',   'Products',   'package',             ['super_admin', 'manager']],

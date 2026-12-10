@@ -10,6 +10,8 @@ class Reports extends BaseController
     public const TABS = [
         'visits'     => 'Visits',
         'attendance' => 'Daily attendance',
+        'presence'   => 'Attendance & leave summary',
+        'leaves'     => 'Leave',
         'invoices'   => 'Invoices',
         'products'   => 'Product sales',
         'targets'    => 'Target progress',
@@ -57,12 +59,12 @@ class Reports extends BaseController
 
     private function r_visits($db, $from, $to, $scope, $g): array
     {
-        $q = $db->table('visits v')->select('v.visit_date, u.name AS u, COALESCE(d.name, c.shop_name) AS party, v.target_type, v.status, v.checkin_at, v.distance_m, CASE WHEN v.checkin_at IS NULL THEN "-" WHEN v.with_manager = 1 THEN "Yes" ELSE "No" END AS with_mgr', false)
+        $q = $db->table('visits v')->select('v.visit_date, u.name AS u, COALESCE(d.name, c.shop_name) AS party, v.target_type, v.status, v.checkin_at, v.distance_m, CASE WHEN v.checkin_at IS NULL THEN "-" WHEN v.with_manager = 1 THEN "Yes" ELSE "No" END AS with_mgr, COALESCE(v.reject_reason, "") AS note', false)
             ->join('users u', 'u.id = v.assigned_to')->join('doctors d', 'd.id = v.doctor_id', 'left')->join('chemists c', 'c.id = v.chemist_id', 'left')
             ->where('v.visit_date >=', $from)->where('v.visit_date <=', $to);
         if ($scope !== null) $q->whereIn('v.assigned_to', $scope);
         $rows = $q->orderBy('v.visit_date', 'DESC')->get()->getResultArray();
-        return [['Date', 'User', 'Doctor/Chemist', 'Type', 'Status', 'Check-in time', 'Distance (m)', 'With manager'], $rows];
+        return [['Date', 'User', 'Doctor/Chemist', 'Type', 'Status', 'Check-in time', 'Distance (m)', 'With manager', 'Cancel / reject reason'], $rows];
     }
 
     private function r_attendance($db, $from, $to, $scope, $g): array
@@ -76,7 +78,47 @@ class Reports extends BaseController
         foreach ($q->groupBy('v.visit_date, v.assigned_to')->orderBy('v.visit_date', 'DESC')->get()->getResultArray() as $r) {
             $rows[] = [$r['visit_date'], $r['u'], $r['uniq'] . '/' . $target, $r['calls'] - $r['uniq'] > 0 ? $r['calls'] - $r['uniq'] : 0, (int) $r['uniq'] >= $target ? 'Complete' : 'Incomplete'];
         }
+        // Days on approved leave are listed too, so a missing day is explained.
+        $leave = \App\Libraries\Leaves::days($scope, $from, $to);
+        if ($leave) {
+            $names = array_column($db->table('users')->select('id, name')->whereIn('id', array_keys($leave))->get()->getResultArray(), 'name', 'id');
+            $work  = array_flip(\App\Libraries\UserStats::workingDays($from, $to));
+            $seen  = [];
+            foreach ($rows as $r) {
+                $seen[$r[0] . '|' . $r[1]] = true;
+            }
+            foreach ($leave as $uid => $days) {
+                foreach ($days as $d => $type) {
+                    if (isset($work[$d], $names[$uid]) && ! isset($seen[$d . '|' . $names[$uid]])) {
+                        $rows[] = [$d, $names[$uid], '-', '-', 'On leave (' . \App\Libraries\Leaves::label($type) . ')'];
+                    }
+                }
+            }
+            usort($rows, static fn ($a, $b) => strcmp($b[0], $a[0]));
+        }
         return [['Date', 'User', 'Unique doctors', 'Repeat/other calls', 'Status'], $rows];
+    }
+
+    /** One line per person: working days, present, on leave, absent. */
+    private function r_presence($db, $from, $to, $scope, $g): array
+    {
+        $q = $db->table('users')->select('id, name')->whereIn('role', ['field_user', 'manager'])->where('is_active', 1);
+        if ($scope !== null) $q->whereIn('id', $scope);
+        $rows = [];
+        foreach ($q->orderBy('name')->get()->getResultArray() as $u) {
+            $rows[] = [$u['name']] + \App\Libraries\UserStats::presence((int) $u['id'], $from, $to);
+        }
+        return [['User', 'Working days', 'Present', 'On leave', 'Absent', 'Attendance'], $rows];
+    }
+
+    private function r_leaves($db, $from, $to, $scope, $g): array
+    {
+        $rows = array_map(static fn ($l) => [
+            $l['name'], \App\Libraries\Leaves::label($l['type']), $l['from_date'], $l['to_date'],
+            \App\Libraries\Leaves::workingDays($l['from_date'], $l['to_date'], $from, $to),
+            ucfirst($l['status']), $l['reason'], $l['decider'] ?? '-', $l['decision_note'] ?? '',
+        ], \App\Libraries\Leaves::listing($scope, null, $from, $to));
+        return [['User', 'Type', 'From', 'To', 'Working days in period', 'Status', 'Reason', 'Decided by', 'Note'], $rows];
     }
 
     private function r_invoices($db, $from, $to, $scope, $g): array
@@ -121,7 +163,7 @@ class Reports extends BaseController
     private function r_approvals($db, $from, $to, $scope, $g): array
     {
         $q = $db->table('audit_logs a')->select('a.created_at, a.entity, a.entity_id, a.action, u.name AS actor, a.reason')->join('users u', 'u.id = a.actor_id', 'left')
-            ->whereIn('a.entity', ['doctors', 'chemists', 'visit', 'invoice'])->where('DATE(a.created_at) >=', $from)->where('DATE(a.created_at) <=', $to);
+            ->whereIn('a.entity', ['doctors', 'chemists', 'visit', 'invoice', 'leave'])->where('DATE(a.created_at) >=', $from)->where('DATE(a.created_at) <=', $to);
         return [['When', 'Entity', 'ID', 'Action', 'By', 'Reason'], $q->orderBy('a.id', 'DESC')->limit(500)->get()->getResultArray()];
     }
 }

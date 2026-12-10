@@ -26,7 +26,7 @@
       if (!empty('cVisits', !f.visits.data.length)) C.donut('cVisits', f.visits.labels, f.visits.data, f.visits.keys.map(function (k) { return VIS[k] || '#9ca3af'; }));
 
       C.area('cAtt', a.days, [{ name: 'Present %', data: a.pct.map(function (v) { return v === null ? null : v; }), color: C.AMBER }], { max: 100, yfmt: function (v) { return Math.round(v) + '%'; } });
-      if (!empty('cTeams', !a.teams.labels.length)) C.bar('cTeams', a.teams.labels, [{ name: 'Present', data: a.teams.present, color: C.G }, { name: 'Not in', data: a.teams.absent, color: '#f3b4b4' }], { stacked: true, legend: true });
+      if (!empty('cTeams', !a.teams.labels.length)) C.bar('cTeams', a.teams.labels, [{ name: 'Present', data: a.teams.present, color: C.G }, { name: 'On leave', data: a.teams.leave, color: '#0d9488' }, { name: 'Not in', data: a.teams.absent, color: '#f3b4b4' }], { stacked: true, legend: true });
 
       C.bar('cDocs', n.months, [{ name: 'Doctors', data: n.added, color: C.PURPLE }]);
       if (!empty('cCities', !n.cities.data.length)) C.bar('cCities', n.cities.labels, [{ name: 'Doctors', data: n.cities.data, color: C.PURPLE }], { horizontal: true });

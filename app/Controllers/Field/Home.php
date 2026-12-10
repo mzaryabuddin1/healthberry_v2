@@ -31,6 +31,7 @@ class Home extends BaseController
             'invReturned' => $db->table('invoices')->where('field_user_id', $me['id'])->where('status', 'returned')->countAllResults(),
             'gifts'   => array_sum(array_column(\App\Libraries\GiftStock::userStock([(int) $me['id']]), 'holding')),
             'targets' => Hb::targetProgress($me['id'], $me['role']),
+            'leaveToday' => \App\Libraries\Leaves::on($today, [(int) $me['id']])[(int) $me['id']] ?? null,
         ]);
     }
 

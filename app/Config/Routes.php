@@ -96,6 +96,10 @@ $routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Adm
         $r->get('users/(:num)/dashboard', 'Users::dashboard/$1');
         $r->get('attendance', 'Attendance::index');
 
+        // Leave requests (who may decide is checked in App\Libraries\Leaves)
+        $r->get('leaves', 'Leaves::index');
+        $r->post('leaves/(:num)/(approve|reject|cancel)', 'Leaves::decide/$1/$2');
+
         // Targets
         $r->get('targets', 'Targets::index');
         $r->post('targets', 'Targets::save');
@@ -152,6 +156,9 @@ $routes->group('field', ['filter' => ['auth', 'role:field_user,manager'], 'names
     $r->get('sync/plan', 'Sync::plan');
     $r->post('sync/push', 'Sync::push');
     $r->get('attendance', 'Attendance::index');
+    $r->get('leaves', 'Leaves::index');
+    $r->post('leaves', 'Leaves::save');
+    $r->post('leaves/(:num)/cancel', 'Leaves::cancel/$1');
     $r->get('sales/new', 'Sales::form');
 
     // Field Manager: own team's progress + planning

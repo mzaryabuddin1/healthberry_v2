@@ -17,7 +17,7 @@ $v = $s['visits'];
 $planned = array_sum($v) - $v['cancelled'] - $v['rejected'] - $v['pending_approval'];
 $pct = static fn ($x) => $x === null ? '–' : $x . '%';
 $kpis = [
-    ['Attendance', $pct($s['attendance_pct']), $s['present'] . ' of ' . $s['work_days'] . ' working days', $s['attendance_pct'] === null ? '' : ($s['attendance_pct'] >= 90 ? 'good' : ($s['attendance_pct'] >= 70 ? 'mid' : 'bad'))],
+    ['Attendance', $pct($s['attendance_pct']), $s['present'] . ' of ' . $s['work_days'] . ' working days' . ($s['leave_days'] ? ' · ' . $s['leave_days'] . ' on leave' : ''), $s['attendance_pct'] === null ? '' : ($s['attendance_pct'] >= 90 ? 'good' : ($s['attendance_pct'] >= 70 ? 'mid' : 'bad'))],
     ['Valid calls', (string) $s['calls_total'], 'goal met on ' . $s['goal_days'] . ' day(s) · ' . $goal . '/day', $s['calls_pct'] === null ? '' : ($s['calls_pct'] >= 90 ? 'good' : ($s['calls_pct'] >= 60 ? 'mid' : 'bad'))],
     ['Visits completed', (string) $v['completed'], $v['missed'] . ' missed · ' . $s['duplicates'] . ' duplicate' . ($s['duplicates'] === 1 ? '' : 's'), ''],
     ['Approved sales', money($s['approved_total']), money($s['entered_total']) . ' entered', ''],
@@ -40,7 +40,7 @@ $kpis = [
 <div class="<?= $card ?>" style="margin-top:14px">
   <h3 class="hb-ptitle">Attendance calendar<?php if ($s['joined'] && $s['joined'] >= $m['from']): ?> <small>(from <?= esc(date('d M Y', strtotime($s['joined']))) ?>, when the account was created)</small><?php endif; ?></h3>
   <div id="progCal" class="hb-fc"></div>
-  <div class="hb-legend"><span class="pre">Present</span><span class="abs">Absent</span><span class="hol">Holiday</span><span class="off">Weekly off</span></div>
+  <div class="hb-legend"><span class="pre">Present</span><span class="abs">Absent</span><span class="lve">Leave</span><span class="hol">Holiday</span><span class="off">Weekly off</span></div>
 </div>
 
 <div class="hb-pgrid">
@@ -66,6 +66,7 @@ $kpis = [
     <?php foreach (['completed' => 'Completed', 'planned' => 'Still planned', 'missed' => 'Missed', 'cancelled' => 'Cancelled'] as $k => $lab): ?>
       <div class="<?= $ui ?>-kv"><span><?= $lab ?></span><b><?= (int) $v[$k] ?></b></div>
     <?php endforeach; ?>
+    <div class="<?= $ui ?>-kv"><span>Leave days (approved)</span><b><?= (int) $s['leave_days'] ?></b></div>
     <div class="<?= $ui ?>-kv"><span>Duplicate calls (blocked)</span><b><?= (int) $s['duplicates'] ?></b></div>
     <div class="<?= $ui ?>-kv"><span>Gifts handed over</span><b><?= (int) $s['gifts_given'] ?></b></div>
     <?php if ($s['absent_days']): ?><div class="hb-sub" style="margin-top:10px">Absent on: <?= esc(implode(', ', array_map(static fn ($d) => date('j M', strtotime($d)), array_slice($s['absent_days'], 0, 12)))) ?><?= count($s['absent_days']) > 12 ? '…' : '' ?></div><?php endif; ?>
@@ -79,6 +80,7 @@ foreach ($days as $d) {
     $before = $s['joined'] && $d < $s['joined'];   // days before the account existed stay empty
     if ($hol && ! $before) { $events[] = ['start' => $d, 'title' => $hol, 'color' => '#f59e0b']; continue; }
     if ($a) { $events[] = ['start' => $d, 'title' => 'In ' . date('H:i', strtotime($a['marked_at'])), 'color' => '#21aa5b']; }
+    elseif (isset($s['leave'][$d]) && ! $off) { $events[] = ['start' => $d, 'title' => \App\Libraries\Leaves::label($s['leave'][$d]) . ' leave', 'color' => '#0d9488']; }
     elseif (in_array($d, $s['absent_days'], true)) { $events[] = ['start' => $d, 'title' => 'Absent', 'color' => '#ef4444']; }
     elseif ($off && ! $before) { $events[] = ['start' => $d, 'display' => 'background', 'color' => '#e5e7eb']; }
     if (($s['calls'][$d] ?? 0) > 0) { $events[] = ['start' => $d, 'title' => $s['calls'][$d] . ' call' . ($s['calls'][$d] > 1 ? 's' : ''), 'color' => '#3b82f6']; }

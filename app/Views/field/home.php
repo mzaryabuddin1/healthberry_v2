@@ -1,5 +1,8 @@
 <?= $this->extend('layouts/field') ?>
 <?= $this->section('content') ?>
+<?php if ($leaveToday): ?>
+  <a class="hbf-card" style="display:block;text-decoration:none;color:inherit" href="<?= site_url('field/leaves') ?>"><b>You are on <?= esc(strtolower(\App\Libraries\Leaves::label($leaveToday))) ?> leave today.</b></a>
+<?php endif; ?>
 <?php $pct = $goal > 0 ? min(100, round($done / $goal * 100)) : 0; ?>
 
 <div class="hbf-hero">

@@ -40,6 +40,7 @@ class Attendance extends BaseController
         return view('admin/attendance/index', [
             'title' => 'Attendance', 'rows' => $rows, 'date' => $date, 'team' => $teamId, 'holiday' => $holiday,
             'off' => UserStats::isWeeklyOff($date),
+            'leave' => \App\Libraries\Leaves::on($date, $ids),
             'teams' => $db->table('teams')->select('id, name')->orderBy('name')->get()->getResultArray(),
         ]);
     }

@@ -72,7 +72,7 @@ if (! function_exists('status_badge')) {
         $status = (string) $status;
         $map = [
             'success' => ['active', 'approved', 'completed', 'verified', 'given', 'issued', 'planned', 'checked_in'],
-            'warning' => ['pending_approval', 'manager_review', 'super_admin_review', 'submitted', 'requested', 'assigned', 'waiting', 'draft'],
+            'warning' => ['pending', 'pending_approval', 'manager_review', 'super_admin_review', 'submitted', 'requested', 'assigned', 'waiting', 'draft'],
             'danger'  => ['rejected', 'returned', 'missed', 'cancelled', 'not_given', 'not_accepted', 'inactive'],
         ];
         $tone = 'ink';

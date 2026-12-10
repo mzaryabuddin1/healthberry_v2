@@ -78,11 +78,24 @@ class Charts extends BaseController
                 }
             }
         }
+        $leave  = \App\Libraries\Leaves::days($pid, $d0, $today);
+        $inOn   = [];
+        if ($pid) {
+            foreach ($db->table('attendance')->select('user_id, att_date')->whereIn('user_id', $pid)->where('att_date >=', $d0)->get()->getResultArray() as $r) {
+                $inOn[(int) $r['user_id']][$r['att_date']] = true;
+            }
+        }
         $attPct = [];
         $joined = array_map(static fn ($pe) => UserStats::joinedOn($pe['created_at']), $people);
         foreach ($days as $d => $row) {
             $off      = isset($hol[$d]) || UserStats::isWeeklyOff($d);
             $expected = count(array_filter($joined, static fn ($j) => $j === null || $j <= $d)); // accounts that existed that day
+            foreach ($people as $i => $pe) {
+                $uid = (int) $pe['id'];
+                if (isset($leave[$uid][$d]) && ! isset($inOn[$uid][$d]) && ($joined[$i] === null || $joined[$i] <= $d)) {
+                    $expected--; // on approved leave that day
+                }
+            }
             $attPct[] = $off || ! $expected ? null : min(100, round($row['present'] / $expected * 100));
         }
         $byTeam = [];
@@ -91,8 +104,8 @@ class Charts extends BaseController
             $marked = array_map('intval', array_column($db->table('attendance')->select('user_id')->whereIn('user_id', $pid)->where('att_date', $today)->get()->getResultArray(), 'user_id'));
             foreach ($people as $pe) {
                 $k = (int) ($pe['team_id'] ?? 0);
-                $byTeam[$k] ??= ['name' => $k ? ($names[$k] ?? 'Team') : 'No team', 'present' => 0, 'absent' => 0];
-                in_array((int) $pe['id'], $marked, true) ? $byTeam[$k]['present']++ : $byTeam[$k]['absent']++;
+                $byTeam[$k] ??= ['name' => $k ? ($names[$k] ?? 'Team') : 'No team', 'present' => 0, 'leave' => 0, 'absent' => 0];
+                $byTeam[$k][in_array((int) $pe['id'], $marked, true) ? 'present' : (isset($leave[(int) $pe['id']][$today]) ? 'leave' : 'absent')]++;
             }
         }
 
@@ -123,7 +136,7 @@ class Charts extends BaseController
             ],
             'attendance' => [
                 'days' => array_column($days, 'label'), 'pct' => $attPct, 'people' => count($pid),
-                'teams' => ['labels' => array_column($byTeam, 'name'), 'present' => array_column($byTeam, 'present'), 'absent' => array_column($byTeam, 'absent')],
+                'teams' => ['labels' => array_column($byTeam, 'name'), 'present' => array_column($byTeam, 'present'), 'leave' => array_column($byTeam, 'leave'), 'absent' => array_column($byTeam, 'absent')],
             ],
             'network' => [
                 'months' => array_column($dm, 'label'), 'added' => array_column($dm, 'c'),

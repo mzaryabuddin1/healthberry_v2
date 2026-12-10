@@ -30,10 +30,10 @@
     <?php endif; ?>
   </div>
   <div class="hb-card hb-kpi">
-    <?= info_tip('Total strength is every active field user and manager. Present means they have marked attendance today.') ?>
+    <?= info_tip('Total strength is every active field user and manager. Present means they have marked attendance today. People on approved leave are shown separately.') ?>
     <div class="lbl">Present vs total strength</div>
     <div class="num"><?= $kpi['present'] ?> <small>/ <?= $kpi['strength'] ?></small></div>
-    <div class="sub"><?= $kpi['strength'] - $kpi['present'] ?> not marked (<?= $presentPct ?>% present)<?= $kpi['day_off'] ? ' · ' . esc($kpi['day_off']) : '' ?></div>
+    <div class="sub"><?= $kpi['leave'] ? $kpi['leave'] . ' on leave · ' : '' ?><?= $kpi['strength'] - $kpi['present'] - $kpi['leave'] ?> not marked (<?= $presentPct ?>% present)<?= $kpi['day_off'] ? ' · ' . esc($kpi['day_off']) : '' ?></div>
     <div class="hb-progress"><span style="width:<?= $presentPct ?>%"></span></div>
   </div>
 </div>
@@ -113,8 +113,8 @@
   <section>
     <h2 class="hb-sectitle"><span class="dot" style="background:#f59e0b"></span> Attendance</h2>
     <div class="hb-pgrid two-one">
-      <div class="hb-card"><h3 class="hb-ptitle">Attendance rate <small>(% present, working days)</small> <?= info_tip('Share of field staff who marked attendance each day. Weekly off days and holidays are left blank.') ?></h3><div class="hb-chartbox"><div id="cAtt"></div></div></div>
-      <div class="hb-card"><h3 class="hb-ptitle">Today by team <?= info_tip('For each team, how many people have marked attendance today and how many have not.') ?></h3><div class="hb-chartbox"><div id="cTeams"></div></div><div class="hb-chartnote" data-empty="cTeams">No field users yet.</div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Attendance rate <small>(% present, working days)</small> <?= info_tip('Share of field staff who marked attendance each day. Weekly off days and holidays are left blank, and people on approved leave are not counted that day.') ?></h3><div class="hb-chartbox"><div id="cAtt"></div></div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Today by team <?= info_tip('For each team, how many people have marked attendance today, how many are on leave and how many have not marked it.') ?></h3><div class="hb-chartbox"><div id="cTeams"></div></div><div class="hb-chartnote" data-empty="cTeams">No field users yet.</div></div>
     </div>
   </section>
   <section>

@@ -55,6 +55,14 @@ class UserStats
             'prev' => date('Y-m', strtotime($from . ' -1 month')), 'next' => date('Y-m', strtotime($from . ' +1 month'))];
     }
 
+    /** [1 => working days, 2 => present, 3 => leave, 4 => absent, 5 => attendance %] for the report. Today is not counted as absent. */
+    public static function presence(int $userId, string $from, string $to): array
+    {
+        $s = self::summary($userId, $from, $to);
+
+        return [1 => $s['work_days'], 2 => $s['present'], 3 => $s['leave_days'], 4 => count($s['absent_days']), 5 => $s['attendance_pct'] === null ? '-' : $s['attendance_pct'] . '%'];
+    }
+
     public static function summary(int $userId, string $from, string $to): array
     {
         $db     = db_connect();
@@ -73,6 +81,11 @@ class UserStats
         foreach ($db->table('attendance')->where('user_id', $userId)->where('att_date >=', $from)->where('att_date <=', $to)->orderBy('att_date')->get()->getResultArray() as $a) {
             $att[$a['att_date']] = $a;
         }
+        // Approved leave is not a working day for this person, unless they came in anyway.
+        $leave = Leaves::days([$userId], $from, $to)[$userId] ?? [];
+        $leaveWork = array_values(array_diff(array_intersect($work, array_keys($leave)), array_keys($att)));
+        $work  = array_values(array_diff($work, $leaveWork));
+
         $presentWork = count(array_intersect($work, array_keys($att)));
         // Today is not over yet, so it is never listed as absent.
         $absent      = array_values(array_filter(array_diff($work, array_keys($att)), static fn ($d) => $d < $today));
@@ -112,7 +125,7 @@ class UserStats
         $role = $user['role'] ?? 'field_user';
 
         return [
-            'from' => $from, 'to' => $to, 'goal' => $goal, 'holidays' => $hol, 'joined' => $joined,
+            'from' => $from, 'to' => $to, 'goal' => $goal, 'holidays' => $hol, 'joined' => $joined, 'leave' => $leave, 'leave_days' => count($leaveWork),
             'work_days' => count($work), 'present' => $presentWork, 'absent_days' => $absent, 'attendance' => $att,
             'attendance_pct' => $work ? round($presentWork / count($work) * 100) : null,
             'calls' => $calls, 'calls_total' => array_sum($calls), 'goal_days' => $goalDays,
@@ -145,7 +158,10 @@ class UserStats
         $today = date('Y-m-d');
         $out   = [];
         foreach ($userIds as $id) {
-            $out[(int) $id] = ['attended' => false, 'at' => null, 'calls' => 0, 'planned' => 0, 'sales_month' => 0.0];
+            $out[(int) $id] = ['leave' => null, 'attended' => false, 'at' => null, 'calls' => 0, 'planned' => 0, 'sales_month' => 0.0];
+        }
+        foreach (Leaves::on($today, $userIds) as $uid => $type) {
+            $out[$uid]['leave'] = $type;
         }
         foreach ($db->table('attendance')->whereIn('user_id', $userIds)->where('att_date', $today)->get()->getResultArray() as $a) {
             $out[(int) $a['user_id']]['attended'] = true;

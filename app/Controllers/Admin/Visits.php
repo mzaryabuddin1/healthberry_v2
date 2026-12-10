@@ -144,6 +144,10 @@ class Visits extends BaseController
                 ];
             }
         }
+        [$rows, $onLeave] = $this->withoutLeave($rows);
+        if (! $rows) {
+            return redirect()->back()->withInput()->with('error', 'That person is on approved leave on the chosen date(s).');
+        }
         [$rows, $skipped] = $this->withoutDuplicates($rows, $col);
         if (! $rows) {
             return redirect()->back()->withInput()->with('error', 'Nothing new to plan: all of those visits already exist.');
@@ -153,6 +157,9 @@ class Visits extends BaseController
         $msg = count($rows) . ' visit(s) planned' . ($selfPlan ? ' and sent to Super Admin for approval' : '') . '.';
         if ($skipped) {
             $msg .= ' ' . $skipped . ' skipped because they were already planned.';
+        }
+        if ($onLeave) {
+            $msg .= ' ' . $onLeave . ' skipped because of approved leave.';
         }
 
         return redirect()->to($this->afterPlan())->with('success', $msg);
@@ -164,6 +171,19 @@ class Visits extends BaseController
         $b = (string) $this->request->getPost('_back');
 
         return preg_match('#^/field(/[A-Za-z0-9/_-]*)?$#', $b) ? $b : '/admin/visits';
+    }
+
+    /** Drop rows on days the assignee has approved leave. Returns [rows, skippedCount]. */
+    private function withoutLeave(array $rows): array
+    {
+        if (! $rows) {
+            return [[], 0];
+        }
+        $dates = array_column($rows, 'visit_date');
+        $leave = \App\Libraries\Leaves::days(array_values(array_unique(array_column($rows, 'assigned_to'))), min($dates), max($dates));
+        $keep  = array_values(array_filter($rows, static fn ($r) => ! isset($leave[$r['assigned_to']][$r['visit_date']])));
+
+        return [$keep, count($rows) - count($keep)];
     }
 
     /** Drop rows that already exist for the same user + party + date. Returns [rows, skippedCount]. */
@@ -278,6 +298,7 @@ class Visits extends BaseController
         $made  = 0;
         $skip  = 0;
         $past  = 0;
+        $leaveSkip = 0;
         foreach ($targets as $uid) {
             $selfPlan = $me['role'] === 'manager' && $uid === (int) $me['id'];
             foreach (['doctor_id', 'chemist_id'] as $col) {
@@ -298,6 +319,8 @@ class Visits extends BaseController
                         'status' => $selfPlan ? 'pending_approval' : 'planned', 'exception_status' => 'none', 'created_at' => $now, 'updated_at' => $now,
                     ];
                 }
+                [$rows, $away] = $this->withoutLeave($rows);
+                $leaveSkip += $away;
                 [$rows, $dup] = $this->withoutDuplicates($rows, $col);
                 $skip += $dup;
                 if ($rows) {
@@ -317,6 +340,9 @@ class Visits extends BaseController
         }
         if ($past) {
             $msg .= " $past skipped (past dates).";
+        }
+        if ($leaveSkip) {
+            $msg .= " $leaveSkip skipped (approved leave).";
         }
 
         return redirect()->to('/admin/visits')->with('success', $msg);
