@@ -131,10 +131,13 @@ $routes->group('field', ['filter' => ['auth', 'role:field_user,manager'], 'names
     $r->post('notifications/read-all', '\App\Controllers\Notifications::readAll');
     $r->get('/', 'Home::index');
     $r->get('visits', 'Visits::index');
+    $r->get('plan', 'Visits::planForm');
+    $r->post('plan', '\App\Controllers\Admin\Visits::save');
     $r->get('visits/(:num)', 'Visits::show/$1');
     $r->post('visits/(:num)/checkin', 'Visits::checkin/$1');
     $r->post('visits/(:num)/complete', 'Visits::complete/$1');
 
+    $r->post('doctors/(:num)/call', 'Parties::call/$1');
     $r->get('(doctors|chemists)', 'Parties::index/$1');
     $r->get('(doctors|chemists)/new', 'Parties::form/$1');
 

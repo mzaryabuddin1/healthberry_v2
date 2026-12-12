@@ -39,8 +39,17 @@ class Parties extends BaseController
         if ($s = trim((string) $this->request->getGet('q'))) {
             $q->groupStart()->like('t.' . $c['name'], $s)->orLike('t.area', $s)->groupEnd();
         }
+        $me   = current_user();
+        $city = $me['role'] === 'super_admin' ? '' : Hb::userCity((int) $me['id']);
+        if ($me['role'] !== 'super_admin') {
+            if ($city === '') {
+                $q->where('t.id', 0);
+            } else {
+                $q->where('t.city', $city);
+            }
+        }
         return view('admin/parties/index', [
-            'title' => $c['title'], 'type' => $type, 'c' => $c, 'status' => $status,
+            'title' => $c['title'], 'type' => $type, 'c' => $c, 'status' => $status, 'city' => $city,
             'rows'  => $q->orderBy('t.id', 'DESC')->get()->getResultArray(),
         ]);
     }

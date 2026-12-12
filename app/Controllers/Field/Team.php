@@ -55,15 +55,29 @@ class Team extends BaseController
 
     public function planForm()
     {
-        $db   = db_connect();
         $me   = current_user();
         $sel  = (int) ($this->request->getGet('user') ?: $me['id']);
         $users = array_merge([['id' => $me['id'], 'name' => $me['name'] . ' (me)']], array_map(static fn ($m) => ['id' => $m['id'], 'name' => $m['name']], array_filter($this->members(), static fn ($m) => $m['is_active'])));
 
         return view('field/team_plan', [
             'title' => 'Plan visits', 'back' => 'field/team', 'hbf' => '', 'users' => $users, 'sel' => $sel, 'me' => $me,
-            'doctors'  => $db->table('doctors')->select('id, name, area, clinic_name')->where('status', 'active')->orderBy('name')->get()->getResultArray(),
-            'chemists' => $db->table('chemists')->select('id, shop_name AS name, area')->where('status', 'active')->orderBy('shop_name')->get()->getResultArray(),
+            'doctors'  => $this->cityParties('doctors'),
+            'chemists' => $this->cityParties('chemists'),
+            'city'     => Hb::userCity((int) $me['id']),
         ]);
+    }
+
+    /** Active doctors or chemists in the manager's city. */
+    private function cityParties(string $type): array
+    {
+        $city = Hb::userCity((int) current_user()['id']);
+        if ($city === '') {
+            return [];
+        }
+        $q = db_connect()->table($type === 'doctors' ? 'doctors' : 'chemists')->where('status', 'active')->where('city', $city);
+
+        return $type === 'doctors'
+            ? $q->select('id, name, area, clinic_name')->orderBy('name')->get()->getResultArray()
+            : $q->select('id, shop_name AS name, area')->orderBy('shop_name')->get()->getResultArray();
     }
 }

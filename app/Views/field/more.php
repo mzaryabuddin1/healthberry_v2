@@ -26,6 +26,8 @@
 <a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/progress') ?>"><?= icon('target', 18) ?> My progress</a>
 <a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/attendance') ?>"><?= icon('clock', 18) ?> Attendance</a>
 <a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/leaves') ?>"><?= icon('calendar', 18) ?> Leave</a>
+<a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/plan') ?>"><?= icon('calendar', 18) ?> Plan my visits</a>
+<a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/doctors') ?>"><?= icon('user', 18) ?> Doctors in my city</a>
 <a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/catalogue') ?>"><?= icon('pill', 18) ?> Product catalogue</a>
 <?php if ($me['role'] === 'manager'): ?>
 <a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/doctors') ?>"><?= icon('user', 18) ?> Doctors (add new)</a>

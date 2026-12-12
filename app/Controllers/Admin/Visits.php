@@ -20,7 +20,9 @@ class Visits extends BaseController
     {
         $me = current_user();
         $q  = db_connect()->table('users')->select('id, name, role')->where('is_active', 1);
-        if ($me['role'] === 'manager') {
+        if ($me['role'] === 'field_user') {
+            $q->where('id', $me['id']);
+        } elseif ($me['role'] === 'manager') {
             $q->groupStart()->where('manager_id', $me['id'])->orWhere('id', $me['id'])->groupEnd();
         } else {
             $q->whereIn('role', ['field_user', 'manager']);
@@ -61,13 +63,28 @@ class Visits extends BaseController
 
     public function form()
     {
-        $db = db_connect();
+        $db  = db_connect();
+        $me  = current_user();
+        $doc = $db->table('doctors')->where('status', 'active');
+        $chem = $db->table('chemists')->where('status', 'active');
+        if ($me['role'] !== 'super_admin') {
+            $city = Hb::userCity((int) $me['id']);
+            if ($city === '') {
+                $doc->where('id', 0);
+                $chem->where('id', 0);
+            } else {
+                $doc->where('city', $city);
+                $chem->where('city', $city);
+            }
+        }
+
         return view('admin/visits/form', [
             'title'    => 'Plan visits',
             'users'    => $this->assignees(),
-            'doctors'  => $db->table('doctors')->where('status', 'active')->orderBy('name')->get()->getResultArray(),
-            'chemists' => $db->table('chemists')->where('status', 'active')->orderBy('shop_name')->get()->getResultArray(),
-            'me'       => current_user(),
+            'doctors'  => $doc->orderBy('name')->get()->getResultArray(),
+            'chemists' => $chem->orderBy('shop_name')->get()->getResultArray(),
+            'me'       => $me,
+            'city'     => $me['role'] === 'super_admin' ? '' : Hb::userCity((int) $me['id']),
         ]);
     }
 
@@ -102,14 +119,22 @@ class Visits extends BaseController
         if (! $partyIds) {
             return redirect()->back()->withInput()->with('error', 'Select at least one ' . $type . ' to visit.');
         }
-        $valid = array_map('intval', array_column($db->table($table)->select('id')->whereIn('id', $partyIds)->where('status', 'active')->get()->getResultArray(), 'id'));
+        $partyQ = $db->table($table)->select('id')->whereIn('id', $partyIds)->where('status', 'active');
+        if (in_array($me['role'], ['field_user', 'manager'], true)) {
+            $city = Hb::userCity((int) $me['id']);
+            if ($city === '') {
+                return redirect()->back()->withInput()->with('error', 'Your account has no city, so a plan cannot be made. Ask Super Admin to set your city.');
+            }
+            $partyQ->where('city', $city);
+        }
+        $valid = array_map('intval', array_column($partyQ->get()->getResultArray(), 'id'));
         if (count($valid) !== count($partyIds)) {
-            return redirect()->back()->withInput()->with('error', 'Only active ' . $type . 's can be planned. Pending or rejected records were selected.');
+            return redirect()->back()->withInput()->with('error', 'Only active ' . $type . 's in your city can be planned.');
         }
 
-        // Manager self plans need Super Admin approval before they become active.
-        $selfPlan = $me['role'] === 'manager' && $assignee === (int) $me['id'];
-        $status   = $selfPlan ? 'pending_approval' : 'planned';
+        // A field user or manager planning their own day can call the same day.
+        $selfPlan = in_array($me['role'], ['field_user', 'manager'], true) && $assignee === (int) $me['id'];
+        $status   = 'planned';
 
         // Build date list (single date, or repeat on weekdays until end date)
         $dates = [$p['visit_date']];
@@ -154,7 +179,7 @@ class Visits extends BaseController
         }
         $db->table('visits')->insertBatch($rows);
 
-        $msg = count($rows) . ' visit(s) planned' . ($selfPlan ? ' and sent to Super Admin for approval' : '') . '.';
+        $msg = count($rows) . ' visit(s) planned' . ($selfPlan ? '. You can call them on the visit date.' : '.') ;
         if ($skipped) {
             $msg .= ' ' . $skipped . ' skipped because they were already planned.';
         }
@@ -170,7 +195,11 @@ class Visits extends BaseController
     {
         $b = (string) $this->request->getPost('_back');
 
-        return preg_match('#^/field(/[A-Za-z0-9/_-]*)?$#', $b) ? $b : '/admin/visits';
+        if (preg_match('#^/field(/[A-Za-z0-9/_-]*)?$#', $b)) {
+            return $b;
+        }
+
+        return current_user()['role'] === 'field_user' ? '/field/visits' : '/admin/visits';
     }
 
     /** Drop rows on days the assignee has approved leave. Returns [rows, skippedCount]. */
@@ -300,7 +329,7 @@ class Visits extends BaseController
         $past  = 0;
         $leaveSkip = 0;
         foreach ($targets as $uid) {
-            $selfPlan = $me['role'] === 'manager' && $uid === (int) $me['id'];
+            $selfPlan = in_array($me['role'], ['field_user', 'manager'], true) && $uid === (int) $me['id'];
             foreach (['doctor_id', 'chemist_id'] as $col) {
                 $rows = [];
                 foreach ($src as $v) {
@@ -316,7 +345,7 @@ class Visits extends BaseController
                         'assigned_to' => $uid, 'created_by' => $me['id'], 'is_self_plan' => $selfPlan ? 1 : 0,
                         'target_type' => $v['target_type'], 'doctor_id' => $v['doctor_id'], 'chemist_id' => $v['chemist_id'],
                         'visit_date' => $d, 'window_start' => $v['window_start'], 'window_end' => $v['window_end'],
-                        'status' => $selfPlan ? 'pending_approval' : 'planned', 'exception_status' => 'none', 'created_at' => $now, 'updated_at' => $now,
+                        'status' => 'planned', 'exception_status' => 'none', 'created_at' => $now, 'updated_at' => $now,
                     ];
                 }
                 [$rows, $away] = $this->withoutLeave($rows);

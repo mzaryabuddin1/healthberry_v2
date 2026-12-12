@@ -17,14 +17,14 @@ $dayNames = [1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'S
       <div class="hb-step-h"><span class="n">1</span><div><h2>Who will do the visits?</h2><p>Pick the team member this plan is for.</p></div></div>
       <select class="hb-select" name="assigned_to" id="assignee" required>
         <?php foreach ($users as $u): ?>
-          <option value="<?= $u['id'] ?>" <?= (string) old('assigned_to') === (string) $u['id'] ? 'selected' : '' ?>><?= esc($u['name']) ?> · <?= esc(role_label($u['role'])) ?><?= (int) $u['id'] === (int) $me['id'] ? ' (me – needs Super Admin approval)' : '' ?></option>
+          <option value="<?= $u['id'] ?>" <?= (string) old('assigned_to') === (string) $u['id'] ? 'selected' : '' ?>><?= esc($u['name']) ?> · <?= esc(role_label($u['role'])) ?><?= (int) $u['id'] === (int) $me['id'] ? ' (me)' : '' ?></option>
         <?php endforeach; ?>
       </select>
     </section>
 
     <!-- 2. Whom -->
     <section class="hb-card hb-step">
-      <div class="hb-step-h"><span class="n">2</span><div><h2>Whom will they visit?</h2><p>Tick one or many. Only active records are listed.</p></div></div>
+      <div class="hb-step-h"><span class="n">2</span><div><h2>Whom will they visit?</h2><p><?= ! empty($city) ? 'Doctors and chemists in ' . esc($city) . '.' : 'Tick one or many. Only active records are listed.' ?></p></div></div>
       <div class="hb-seg" role="tablist">
         <button type="button" data-type="doctor" class="<?= $oldType === 'doctor' ? 'on' : '' ?>">Doctors <span class="hb-pill" id="cDoc">0</span></button>
         <button type="button" data-type="chemist" class="<?= $oldType === 'chemist' ? 'on' : '' ?>">Chemists <span class="hb-pill" id="cChem">0</span></button>

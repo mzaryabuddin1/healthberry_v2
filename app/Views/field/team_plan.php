@@ -22,7 +22,7 @@
     <?php endforeach; ?>
   </div>
   <button class="hbf-btn" type="submit" style="margin-top:14px">Plan visits</button>
-  <?php if ($me['role'] === 'manager'): ?><p class="hbf-muted" style="margin-bottom:0">Your own visits need Super Admin approval. Your team's visits are active immediately.</p><?php endif; ?>
+  <p class="hbf-muted" style="margin-bottom:0"><?= ($city ?? '') !== '' ? 'Only ' . esc($city) . ' is listed. A visit you plan for yourself can be called on that date.' : 'Your account has no city, so there is nothing to plan.' ?></p>
 </form>
 <?= $this->endSection() ?>
 <?= $this->section('scripts') ?>

@@ -10,12 +10,54 @@ class Parties extends BaseController
 {
     public function index(string $type)
     {
-        $c  = AdminParties::CFG[$type];
-        $me = current_user();
-        $rows = db_connect()->table($c['table'])
-            ->groupStart()->where('status', 'active')->orWhere('requested_by', $me['id'])->groupEnd()
-            ->orderBy('id', 'DESC')->limit(200)->get()->getResultArray();
-        return view('field/parties', ['title' => $c['title'], 'type' => $type, 'c' => $c, 'rows' => $rows, 'me' => $me, 'hbf' => 'parties']);
+        $c    = AdminParties::CFG[$type];
+        $me   = current_user();
+        $city = \App\Libraries\Hb::userCity((int) $me['id']);
+        $q    = db_connect()->table($c['table']);
+        if ($city === '') {
+            $q->where('requested_by', $me['id']);
+        } else {
+            $q->groupStart()
+                ->where('city', $city)
+                ->groupStart()->where('status', 'active')->orWhere('requested_by', $me['id'])->groupEnd()
+              ->groupEnd();
+        }
+        $rows = $q->orderBy('id', 'DESC')->limit(500)->get()->getResultArray();
+
+        return view('field/parties', [
+            'title' => $c['title'], 'type' => $type, 'c' => $c, 'rows' => $rows, 'me' => $me, 'city' => $city, 'hbf' => 'parties',
+        ]);
+    }
+
+    /** Start today's call on a doctor in the user's city, then open it so they can mark the visit. */
+    public function call(int $id)
+    {
+        $me   = current_user();
+        $city = \App\Libraries\Hb::userCity((int) $me['id']);
+        $db   = db_connect();
+        $doc  = $city === '' ? null : $db->table('doctors')->where('id', $id)->where('status', 'active')->where('city', $city)->get()->getRowArray();
+        if (! $doc) {
+            return redirect()->to('/field/doctors')->with('error', $city === '' ? 'Your account has no city, so you cannot call.' : 'That doctor is not in your city.');
+        }
+        $today = date('Y-m-d');
+        $visit = $db->table('visits')->where('assigned_to', $me['id'])->where('doctor_id', $id)->where('visit_date', $today)
+            ->whereIn('status', ['pending_approval', 'planned', 'checked_in', 'completed'])->orderBy('id', 'DESC')->get()->getRowArray();
+        if ($visit && $visit['status'] === 'pending_approval') {
+            $db->table('visits')->where('id', $visit['id'])->update(['status' => 'planned', 'updated_at' => date('Y-m-d H:i:s')]);
+            $visit['status'] = 'planned';
+        }
+        if (! $visit) {
+            $now = date('Y-m-d H:i:s');
+            $db->table('visits')->insert([
+                'assigned_to' => $me['id'], 'created_by' => $me['id'], 'is_self_plan' => 1,
+                'target_type' => 'doctor', 'doctor_id' => $id, 'chemist_id' => null,
+                'visit_date' => $today, 'status' => 'planned', 'exception_status' => 'none',
+                'created_at' => $now, 'updated_at' => $now,
+            ]);
+            $visit = ['id' => (int) $db->insertID(), 'status' => 'planned'];
+        }
+
+        return redirect()->to('/field/visits/' . $visit['id'])->with('success', $visit['status'] === 'planned' ? 'Today\'s call is ready. Mark the visit when you are at the clinic.' : 'This doctor is already on your list for today.');
     }
 
     /** New requests are saved by hb-field.js through field/sync/push, so they also work without internet. */

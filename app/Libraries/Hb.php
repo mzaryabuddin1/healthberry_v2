@@ -29,6 +29,14 @@ class Hb
         return $ids;
     }
 
+    /** City stored on the user. Empty when none is set. */
+    public static function userCity(int $userId): string
+    {
+        $row = self::db()->table('users')->select('city')->where('id', $userId)->get()->getRowArray();
+
+        return trim((string) ($row['city'] ?? ''));
+    }
+
     /** Valid calls for the day: unique doctors with a valid (checked-in/completed) visit. Chemist and repeat calls are ignored. */
     public static function dailyDoctorCount(int $userId, string $date): int
     {

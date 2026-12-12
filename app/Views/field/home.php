@@ -46,6 +46,7 @@
 </div>
 
 <h3 style="margin:16px 2px 8px;font-size:16px;color:#383838">Today's visits</h3>
+<a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/plan') ?>"><?= icon('calendar', 18) ?> Plan my visits</a>
 <?php foreach ($visits as $v): ?>
   <a class="hbf-card" style="display:block;text-decoration:none;color:inherit" href="<?= site_url('field/visits/' . $v['id']) ?>">
     <div class="hbf-row"><h3><?= esc($v['doctor_name'] ?? $v['chemist_name']) ?></h3><?= status_badge($v['status']) ?></div>

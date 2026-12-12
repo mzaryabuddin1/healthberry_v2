@@ -35,6 +35,28 @@ class Visits extends BaseController
         return view('field/visits', ['title' => 'My visits', 'rows' => $rows, 'tab' => $tab, 'hbf' => 'visits']);
     }
 
+    public function planForm()
+    {
+        $db   = db_connect();
+        $me   = current_user();
+        $city = Hb::userCity((int) $me['id']);
+        $docs = $db->table('doctors')->select('id, name, area, clinic_name')->where('status', 'active');
+        $chems = $db->table('chemists')->select('id, shop_name AS name, area')->where('status', 'active');
+        if ($city !== '') {
+            $docs->where('city', $city);
+            $chems->where('city', $city);
+        } else {
+            $docs->where('id', 0);
+            $chems->where('id', 0);
+        }
+
+        return view('field/plan', [
+            'title' => 'Plan my visits', 'back' => 'field/visits', 'hbf' => 'visits', 'me' => $me, 'city' => $city,
+            'doctors' => $docs->orderBy('name')->get()->getResultArray(),
+            'chemists' => $chems->orderBy('name')->get()->getResultArray(),
+        ]);
+    }
+
     public function show(int $id)
     {
         $v = $this->mine($id);

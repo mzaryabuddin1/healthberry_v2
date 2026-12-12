@@ -69,10 +69,27 @@ class Sync extends BaseController
             'team'     => $team ? ['id' => (int) $team['id'], 'name' => $team['name'], 'lat' => $team['lat'] !== null ? (float) $team['lat'] : null, 'lng' => $team['lng'] !== null ? (float) $team['lng'] : null, 'radius_m' => (int) $team['radius_m'], 'label' => $team['location_label']] : null,
             'visits'   => $out,
             'recent'   => $recent,
-            'doctors'  => array_map(static fn ($d) => ['id' => (int) $d['id'], 'name' => $d['name'], 'area' => $d['area']], $db->table('doctors')->select('id, name, area')->where('status', 'active')->orderBy('name')->limit(3000)->get()->getResultArray()),
-            'chemists' => array_map(static fn ($d) => ['id' => (int) $d['id'], 'name' => $d['shop_name'], 'area' => $d['area']], $db->table('chemists')->select('id, shop_name, area')->where('status', 'active')->orderBy('shop_name')->limit(3000)->get()->getResultArray()),
+            'doctors'  => $this->cityRows('doctors', $me['id']),
+            'chemists' => $this->cityRows('chemists', $me['id']),
             'products' => array_map(static fn ($p) => ['id' => (int) $p['id'], 'name' => $p['name'], 'price' => ($p['tp'] === null || $p['tp'] === '') ? null : (float) $p['tp']], $db->table('products')->select('id, name, tp')->where('is_active', 1)->orderBy('name')->get()->getResultArray()),
         ]);
+    }
+
+    /** Active doctors or chemists in this user's city, for the offline plan. */
+    private function cityRows(string $type, int $userId): array
+    {
+        $city = Hb::userCity($userId);
+        if ($city === '') {
+            return [];
+        }
+        if ($type === 'doctors') {
+            $rows = db_connect()->table('doctors')->select('id, name, area')->where('status', 'active')->where('city', $city)->orderBy('name')->limit(3000)->get()->getResultArray();
+
+            return array_map(static fn ($d) => ['id' => (int) $d['id'], 'name' => $d['name'], 'area' => $d['area']], $rows);
+        }
+        $rows = db_connect()->table('chemists')->select('id, shop_name, area')->where('status', 'active')->where('city', $city)->orderBy('shop_name')->limit(3000)->get()->getResultArray();
+
+        return array_map(static fn ($d) => ['id' => (int) $d['id'], 'name' => $d['shop_name'], 'area' => $d['area']], $rows);
     }
 
     private function reply(bool $ok, string $status, string $message, array $extra = [])
