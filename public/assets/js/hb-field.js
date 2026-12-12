@@ -315,10 +315,15 @@
       var tone = v.status === 'completed' || v.status === 'checked_in' ? 'success' : 'ink', lab = { planned: 'Planned', completed: 'Visited', checked_in: 'Checked in' }[v.status] || v.status;
       return '<span class="hb-badge hb-badge-' + tone + '">' + esc(lab) + '</span>';
     }
+    function ownActions() {
+      return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">' +
+        '<a class="hbf-btn" href="' + BASE + 'field/plan">Plan my visits</a>' +
+        '<a class="hbf-btn alt" href="' + BASE + 'field/doctors">Call a doctor</a></div>';
+    }
     function draw(items) {
-      if (!plan) { root.innerHTML = '<div class="hbf-card hbf-muted" style="text-align:center">Connect to the internet once to download your visit plan.</div>'; return; }
+      if (!plan) { root.innerHTML = ownActions() + '<div class="hbf-card hbf-muted" style="text-align:center">Connect to the internet once to download your visit plan.</div>'; return; }
       var today = ymd(Date.now()), att = attendanceDone(items), s = plan.settings;
-      var h = '<div class="hbf-seg"><a data-tab="today" class="' + (tab === 'today' ? 'on' : '') + '">Today</a><a data-tab="upcoming" class="' + (tab === 'upcoming' ? 'on' : '') + '">Upcoming</a></div>';
+      var h = ownActions() + '<div class="hbf-seg"><a data-tab="today" class="' + (tab === 'today' ? 'on' : '') + '">Today</a><a data-tab="upcoming" class="' + (tab === 'upcoming' ? 'on' : '') + '">Upcoming</a></div>';
       h += '<div class="hbf-muted" style="margin:0 2px 8px">Plan saved on this device' + (plan.fetched ? ' · updated ' + hhmm(plan.fetched) : '') + (navigator.onLine ? '' : ' · <b>offline</b>') + '</div>';
       if (tab === 'today') {
         if (plan.holiday) h += '<div class="hbf-note wait" style="margin-bottom:10px">Holiday today: ' + esc(plan.holiday) + '</div>';

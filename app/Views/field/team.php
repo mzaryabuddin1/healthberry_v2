@@ -13,7 +13,11 @@
 </div>
 
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
-  <a class="hbf-btn" href="<?= site_url('field/team/plan') ?>"><?= icon('calendar', 18) ?> Plan visits</a>
+  <a class="hbf-btn" href="<?= site_url('field/plan') ?>"><?= icon('calendar', 18) ?> My own plan</a>
+  <a class="hbf-btn alt" href="<?= site_url('field/doctors') ?>"><?= icon('phone', 18) ?> Call a doctor</a>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+  <a class="hbf-btn alt" href="<?= site_url('field/team/plan') ?>"><?= icon('users', 18) ?> Plan for team</a>
   <a class="hbf-btn alt" href="<?= site_url('field/progress') ?>">My progress</a>
 </div>
 <a class="hbf-card" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;color:inherit" href="<?= site_url('admin/leaves') ?>"><span><b>Leave requests</b><div class="hbf-muted">Approve or reject your team's leave</div></span><span class="hb-badge <?= $pendingLeave ? 'hb-badge-warning' : 'hb-badge-ink' ?>"><?= (int) $pendingLeave ?></span></a>

@@ -7,7 +7,7 @@
   <?= csrf_field() ?>
   <input type="hidden" name="_back" value="/field/visits">
   <input type="hidden" name="assigned_to" value="<?= (int) $me['id'] ?>">
-  <p class="hbf-muted" style="margin-top:0">Doctors and chemists in <?= esc($city) ?>. The visits are active on the date you pick, so you can call that day.</p>
+  <p class="hbf-muted" style="margin-top:0">This plan is yours. Doctors and chemists in <?= esc($city) ?> only. No Super Admin approval is needed, and you can call on the date you pick.</p>
   <div class="hbf-field"><label for="visit_date">Visit date</label><input id="visit_date" type="date" name="visit_date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d') ?>" required></div>
   <div class="hbf-field"><label>Visit</label>
     <div class="hbf-seg" style="margin:0"><a data-t="doctor" class="on">Doctors</a><a data-t="chemist">Chemists</a></div>

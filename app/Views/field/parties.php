@@ -4,7 +4,7 @@
   <a class="<?= $type === 'doctors' ? 'on' : '' ?>" href="<?= site_url('field/doctors') ?>">Doctors</a>
   <a class="<?= $type === 'chemists' ? 'on' : '' ?>" href="<?= site_url('field/chemists') ?>">Chemists</a>
 </div>
-<p class="hbf-muted" style="margin-top:-6px"><?= $city !== '' ? 'Showing ' . esc($city) . ' only. Plan a day, or call a doctor today.' : 'Your account has no city, so this list only shows records you requested.' ?></p>
+<p class="hbf-muted" style="margin-top:-6px"><?= $city !== '' ? 'Your city is ' . esc($city) . '. These are your doctors. Plan a day, or call one today. You do not need Super Admin for this.' : 'Your account has no city, so this list only shows records you requested.' ?></p>
 <?php if ($type === 'doctors'): ?><a class="hbf-btn alt" style="margin-bottom:12px" href="<?= site_url('field/plan') ?>"><?= icon('calendar', 18) ?> Plan my visits</a><?php endif; ?>
 <div id="hbfRoot" data-type="<?= esc($type) ?>"></div>
 <?php foreach ($rows as $r): ?>

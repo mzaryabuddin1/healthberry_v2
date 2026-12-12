@@ -45,8 +45,11 @@
   <a class="hbf-tile" href="<?= site_url('field/doctors') ?>"><div class="ico"><?= icon('users') ?></div><b><?= icon('plus', 20) ?></b><span>Doctors &amp; chemists</span></a>
 </div>
 
-<h3 style="margin:16px 2px 8px;font-size:16px;color:#383838">Today's visits</h3>
-<a class="hbf-btn alt" style="margin-bottom:10px" href="<?= site_url('field/plan') ?>"><?= icon('calendar', 18) ?> Plan my visits</a>
+<h3 style="margin:16px 2px 8px;font-size:16px;color:#383838">My own visits</h3>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+  <a class="hbf-btn" href="<?= site_url('field/plan') ?>"><?= icon('calendar', 18) ?> Plan my visits</a>
+  <a class="hbf-btn alt" href="<?= site_url('field/doctors') ?>"><?= icon('phone', 18) ?> Call a doctor</a>
+</div>
 <?php foreach ($visits as $v): ?>
   <a class="hbf-card" style="display:block;text-decoration:none;color:inherit" href="<?= site_url('field/visits/' . $v['id']) ?>">
     <div class="hbf-row"><h3><?= esc($v['doctor_name'] ?? $v['chemist_name']) ?></h3><?= status_badge($v['status']) ?></div>
