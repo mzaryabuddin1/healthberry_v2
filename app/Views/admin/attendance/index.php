@@ -1,9 +1,10 @@
 <?= $this->extend('layouts/admin') ?>
 <?= $this->section('content') ?>
 <?php
-$present = count(array_filter($rows, static fn ($r) => $r['marked_at']));
-$total   = count($rows);
-$onLeave = count(array_filter($rows, static fn ($r) => ! $r['marked_at'] && isset($leave[(int) $r['id']])));
+$present  = count(array_filter($rows, static fn ($r) => $r['status'] === 'present'));
+$total    = count($rows);
+$onLeave  = count(array_filter($rows, static fn ($r) => ! $r['status'] && isset($leave[(int) $r['id']])));
+$canMark  = $me['role'] === 'super_admin';
 ?>
 <div class="hb-toolbar">
   <form class="hb-filters" method="get">
@@ -13,20 +14,32 @@ $onLeave = count(array_filter($rows, static fn ($r) => ! $r['marked_at'] && isse
   </form>
   <div class="hb-sub"><b><?= $present ?></b> of <b><?= $total ?></b> present<?= $onLeave ? ' · <b>' . $onLeave . '</b> on leave' : '' ?><?= $holiday ? ' · <b>Holiday:</b> ' . esc($holiday) : ($off ? ' · weekly off' : '') ?></div>
 </div>
+<div class="hb-sub" style="margin-bottom:10px">A person is marked present when they reach their daily doctor-call target. The target is set on the user's profile.</div>
 
 <div class="hb-card hb-card-flush"><div class="hb-table-wrap">
 <table class="hb-table">
-  <thead><tr><th>Person</th><th>Team</th><th>Status</th><th>Marked at</th><th>From team point</th><th>Selfie</th><th></th></tr></thead>
+  <thead><tr><th>Person</th><th>Team</th><th>Doctor calls</th><th>Status</th><th>Marked</th><th>Sign-in photos</th><th></th></tr></thead>
   <tbody>
-  <?php foreach ($rows as $r): ?>
+  <?php foreach ($rows as $r): $uid = (int) $r['id']; $done = $calls[$uid] ?? 0; ?>
     <tr>
       <td><b><?= esc($r['name']) ?></b><div class="hb-sub"><?= esc(role_label($r['role'])) ?></div></td>
       <td><?= esc($r['team_name'] ?? '—') ?></td>
-      <td><?php if ($r['marked_at']): ?><span class="hb-badge hb-badge-success">Present</span><?php elseif (isset($leave[(int) $r['id']])): ?><span class="hb-badge hb-badge-warning">On leave · <?= esc(\App\Libraries\Leaves::label($leave[(int) $r['id']])) ?></span><?php elseif ($holiday): ?><span class="hb-badge hb-badge-ink">Holiday</span><?php elseif ($off): ?><span class="hb-badge hb-badge-ink">Off</span><?php else: ?><span class="hb-badge hb-badge-danger"><?= $date < date('Y-m-d') ? 'Absent' : 'Not in yet' ?></span><?php endif; ?></td>
-      <td><?= $r['marked_at'] ? esc(date('H:i', strtotime($r['marked_at']))) . ($r['synced_at'] && abs(strtotime($r['synced_at']) - strtotime($r['marked_at'])) > 300 ? ' <span class="hb-sub" title="Captured offline, uploaded ' . esc(date('d M H:i', strtotime($r['synced_at']))) . '">(offline)</span>' : '') : '—' ?></td>
-      <td><?= $r['distance_m'] !== null ? round((float) $r['distance_m']) . ' m' : '—' ?></td>
-      <td><?php if ($r['photo']): ?><a href="<?= base_url($r['photo']) ?>" target="_blank" rel="noopener"><img src="<?= base_url($r['photo']) ?>" alt="Selfie" class="hb-thumb" loading="lazy"></a><?php else: ?>—<?php endif; ?></td>
-      <td><a class="hb-btn hb-btn-outline hb-btn-sm" href="<?= site_url('admin/users/' . $r['id'] . '/dashboard') ?>">Progress</a></td>
+      <td><b><?= $done ?></b> / <?= (int) $r['daily_call_target'] ?></td>
+      <td><?php if ($r['status'] === 'present'): ?><span class="hb-badge hb-badge-success">Present</span><?php elseif ($r['status'] === 'absent'): ?><span class="hb-badge hb-badge-danger">Absent</span><?php elseif (isset($leave[$uid])): ?><span class="hb-badge hb-badge-warning">On leave · <?= esc(\App\Libraries\Leaves::label($leave[$uid])) ?></span><?php elseif ($holiday): ?><span class="hb-badge hb-badge-ink">Holiday</span><?php elseif ($off): ?><span class="hb-badge hb-badge-ink">Off</span><?php else: ?><span class="hb-badge hb-badge-danger"><?= $date < date('Y-m-d') ? 'Absent' : 'Target not reached' ?></span><?php endif; ?></td>
+      <td><?php if ($r['status']): ?><?= $r['source'] === 'admin' ? 'By ' . esc($r['marker'] ?? 'admin') : esc(date('H:i', strtotime($r['marked_at']))) . ($r['source'] === 'location' ? ' <span class="hb-sub">at team point</span>' : '') ?><?php if ($r['note']): ?><div class="hb-sub"><?= esc($r['note']) ?></div><?php endif; ?><?php else: ?>—<?php endif; ?></td>
+      <td><?php foreach ($photos[$uid] ?? [] as $ph): $at = date('H:i', strtotime($ph['created_at'])); ?><a href="<?= base_url($ph['photo']) ?>" target="_blank" rel="noopener" title="Signed in at <?= $at ?>"><img src="<?= base_url($ph['photo']) ?>" alt="Sign-in <?= $at ?>" class="hb-thumb" loading="lazy"></a> <?php endforeach; ?><?= empty($photos[$uid]) ? '—' : '' ?></td>
+      <td><div class="hb-actions">
+        <?php if ($canMark): ?>
+          <form method="post" action="<?= site_url('admin/attendance/mark') ?>" style="display:flex;gap:6px;flex-wrap:wrap"><?= csrf_field() ?>
+            <input type="hidden" name="user_id" value="<?= $uid ?>"><input type="hidden" name="date" value="<?= esc($date) ?>">
+            <input class="hb-input" name="note" placeholder="Note (optional)" maxlength="255" style="width:130px">
+            <button class="hb-btn hb-btn-outline hb-btn-sm" name="status" value="present">Present</button>
+            <button class="hb-btn hb-btn-outline hb-btn-sm" name="status" value="absent">Absent</button>
+            <?php if ($r['source'] === 'admin'): ?><button class="hb-btn hb-btn-outline hb-btn-sm" name="status" value="auto">Auto</button><?php endif; ?>
+          </form>
+        <?php endif; ?>
+        <a class="hb-btn hb-btn-outline hb-btn-sm" href="<?= site_url('admin/users/' . $uid . '/dashboard') ?>">Progress</a>
+      </div></td>
     </tr>
   <?php endforeach; ?>
   <?php if (! $rows): ?><tr><td colspan="7" class="hb-empty">No field users or managers match this filter.</td></tr><?php endif; ?>

@@ -9,6 +9,8 @@ $routes->get('/', 'Home::index');
 $routes->get('login', 'Auth::login');
 $routes->post('login', 'Auth::attempt');
 $routes->get('logout', 'Auth::logout');
+$routes->get('sign-in-photo', 'Auth::photoForm');
+$routes->post('sign-in-photo', 'Auth::photoSave');
 
 // ---- Own profile photo (any signed-in user)
 $routes->get('profile', 'Profile::index', ['filter' => 'auth']);
@@ -54,7 +56,7 @@ $routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Adm
         $r->get('/', 'Invoices::index');
         $r->get('(:num)', 'Invoices::show/$1');
         $r->post('(:num)/items', 'Invoices::updateItems/$1');
-        $r->post('(:num)/(verify|return|approve|reject)', 'Invoices::decide/$1/$2');
+        $r->post('(:num)/(return|approve|reject)', 'Invoices::decide/$1/$2');
     });
 
     $r->group('', ['filter' => 'role:super_admin,manager'], static function (RouteCollection $r) {
@@ -95,6 +97,7 @@ $routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Adm
         // Users: progress dashboard (Super Admin, and a manager for their own team)
         $r->get('users/(:num)/dashboard', 'Users::dashboard/$1');
         $r->get('attendance', 'Attendance::index');
+        $r->post('attendance/mark', 'Attendance::mark', ['filter' => 'role:super_admin']);
 
         // Leave requests (who may decide is checked in App\Libraries\Leaves)
         $r->get('leaves', 'Leaves::index');

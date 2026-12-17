@@ -74,11 +74,11 @@ class UserStats
         $joined = self::joinedOn($user['created_at'] ?? null);
         $start  = $joined ? max($from, $joined) : $from;
         $work   = $start <= $upTo ? self::workingDays($start, $upTo, $hol) : [];
-        $goal   = Hb::dailyTarget();
+        $goal   = Hb::dailyTarget($userId);
 
         // Attendance
         $att = [];
-        foreach ($db->table('attendance')->where('user_id', $userId)->where('att_date >=', $from)->where('att_date <=', $to)->orderBy('att_date')->get()->getResultArray() as $a) {
+        foreach ($db->table('attendance')->where('user_id', $userId)->where('att_date >=', $from)->where('att_date <=', $to)->where('status', 'present')->orderBy('att_date')->get()->getResultArray() as $a) {
             $att[$a['att_date']] = $a;
         }
         // Approved leave is not a working day for this person, unless they came in anyway.
@@ -124,6 +124,19 @@ class UserStats
 
         $role = $user['role'] ?? 'field_user';
 
+        // A manager's progress shows the team's sales beside their own.
+        $team = null;
+        if ($role === 'manager') {
+            $ids  = array_column($db->table('users')->select('id')->where('manager_id', $userId)->get()->getResultArray(), 'id');
+            $team = ['members' => count($ids), 'approved' => 0.0, 'entered' => 0.0];
+            if ($ids) {
+                $team['approved'] = (float) ($db->table('invoices')->selectSum('total', 'amt')->whereIn('field_user_id', $ids)->where('status', 'approved')
+                    ->where('DATE(approved_at) >=', $from)->where('DATE(approved_at) <=', $to)->get()->getRowArray()['amt'] ?? 0);
+                $team['entered'] = (float) ($db->table('invoices')->selectSum('total', 'amt')->whereIn('field_user_id', $ids)->whereNotIn('status', ['draft', 'rejected'])
+                    ->where('DATE(created_at) >=', $from)->where('DATE(created_at) <=', $to)->get()->getRowArray()['amt'] ?? 0);
+            }
+        }
+
         return [
             'from' => $from, 'to' => $to, 'goal' => $goal, 'holidays' => $hol, 'joined' => $joined, 'leave' => $leave, 'leave_days' => count($leaveWork),
             'work_days' => count($work), 'present' => $presentWork, 'absent_days' => $absent, 'attendance' => $att,
@@ -132,6 +145,7 @@ class UserStats
             'calls_pct' => $work ? round(array_sum(array_intersect_key($calls, array_flip($work))) / (count($work) * max(1, $goal)) * 100) : null,
             'visits' => $vs, 'duplicates' => $dups,
             'sales_status' => $salesByStatus, 'approved_total' => array_sum($approvedDaily), 'entered_total' => array_sum($enteredDaily),
+            'team_sales' => $team,
             'approved_daily' => $approvedDaily, 'entered_daily' => $enteredDaily,
             'targets' => Hb::targetProgress($userId, $role),
             'gifts_given' => (int) ($db->table('gift_stock_moves')->selectSum('qty', 'q')->where('field_user_id', $userId)->where('type', 'given')->where('DATE(created_at) >=', $from)->where('DATE(created_at) <=', $to)->get()->getRowArray()['q'] ?? 0),
@@ -158,12 +172,15 @@ class UserStats
         $today = date('Y-m-d');
         $out   = [];
         foreach ($userIds as $id) {
-            $out[(int) $id] = ['leave' => null, 'attended' => false, 'at' => null, 'calls' => 0, 'planned' => 0, 'sales_month' => 0.0];
+            $out[(int) $id] = ['leave' => null, 'attended' => false, 'at' => null, 'calls' => 0, 'planned' => 0, 'sales_month' => 0.0, 'target' => 0];
+        }
+        foreach ($db->table('users')->select('id, daily_call_target')->whereIn('id', $userIds)->get()->getResultArray() as $u) {
+            $out[(int) $u['id']]['target'] = (int) $u['daily_call_target'];
         }
         foreach (Leaves::on($today, $userIds) as $uid => $type) {
             $out[$uid]['leave'] = $type;
         }
-        foreach ($db->table('attendance')->whereIn('user_id', $userIds)->where('att_date', $today)->get()->getResultArray() as $a) {
+        foreach ($db->table('attendance')->whereIn('user_id', $userIds)->where('att_date', $today)->where('status', 'present')->get()->getResultArray() as $a) {
             $out[(int) $a['user_id']]['attended'] = true;
             $out[(int) $a['user_id']]['at'] = date('H:i', strtotime($a['marked_at']));
         }

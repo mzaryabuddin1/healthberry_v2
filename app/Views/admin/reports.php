@@ -10,6 +10,10 @@
     <div class="hb-field"><label>From</label><input class="hb-input" type="date" name="from" value="<?= esc($from) ?>"></div>
     <div class="hb-field"><label>To</label><input class="hb-input" type="date" name="to" value="<?= esc($to) ?>"></div>
     <div class="hb-field"><label>User</label><select class="hb-select" name="user"><option value="">All</option><?php foreach ($users as $u): ?><option value="<?= $u['id'] ?>" <?= $uid == $u['id'] ? 'selected' : '' ?>><?= esc($u['name']) ?></option><?php endforeach; ?></select></div>
+    <?php if ($tab === 'invoices'): ?>
+    <div class="hb-field"><label>Doctor</label><select class="hb-select" name="doctor" data-search><option value="">All doctors</option><?php foreach ($doctors as $d): ?><option value="<?= $d['id'] ?>" <?= $doctor === (int) $d['id'] ? 'selected' : '' ?>><?= esc($d['name']) ?></option><?php endforeach; ?></select></div>
+    <div class="hb-field"><label>Chemist</label><select class="hb-select" name="chemist" data-search><option value="">All chemists</option><?php foreach ($chemists as $c): ?><option value="<?= $c['id'] ?>" <?= $chemist === (int) $c['id'] ? 'selected' : '' ?>><?= esc($c['name']) ?></option><?php endforeach; ?></select></div>
+    <?php endif; ?>
     <button class="hb-btn hb-btn-outline">Apply</button>
   </div>
   <button class="hb-btn hb-btn-primary" name="export" value="1"><i data-lucide="download" class="h-4 w-4"></i> Download CSV</button>

@@ -26,6 +26,8 @@
         <?php foreach ($managers as $m): ?><option value="<?= $m['id'] ?>" <?= (string) $v('manager_id') === (string) $m['id'] ? 'selected' : '' ?>><?= esc($m['name']) ?></option><?php endforeach; ?>
       </select></div>
     <?php endif; ?>
+    <div class="hb-field"><label>Daily call target (doctors)</label><input class="hb-input" type="number" name="daily_call_target" min="1" max="100" value="<?= esc($v('daily_call_target', \App\Libraries\Hb::dailyTarget())) ?>">
+      <div class="hb-sub">For field users and managers: marked present once this many doctor calls are made in a day.</div></div>
     <div class="hb-field"><label><?= $u ? 'New password (leave blank to keep)' : 'Password <span class="req">*</span>' ?></label><input class="hb-input" type="password" name="password" <?= $u ? '' : 'required' ?> autocomplete="new-password"></div>
     <div class="hb-field"><label>Status</label>
       <?php if ($me['role'] === 'manager'): ?>

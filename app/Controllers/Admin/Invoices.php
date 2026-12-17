@@ -121,21 +121,23 @@ class Invoices extends BaseController
         $now    = date('Y-m-d H:i:s');
         $st     = $inv['status'];
 
-        $isSales   = $me['role'] === 'sales_user' && $st === 'submitted';
-        // Manager invoices go to Super Admin (route to be confirmed in FRS draft decisions)
-        $isApprover = ($me['role'] === 'super_admin' || ($me['role'] === 'manager' && $inv['owner_role'] !== 'manager')) && $st === 'verified';
+        // One approval is final: Sales, Super Admin, or the manager for their team's sales.
+        // ('verified' only remains on invoices that were waiting before this rule.)
+        $isSales    = $me['role'] === 'sales_user';
+        $isApprover = in_array($st, ['submitted', 'verified'], true)
+            && ($isSales || $me['role'] === 'super_admin' || ($me['role'] === 'manager' && $inv['owner_role'] !== 'manager'));
 
         $new = null;
         switch ($action) {
-            case 'verify':
-                if ($isSales) $new = ['status' => 'verified', 'sales_user_id' => $me['id']];
-                break;
             case 'approve':
-                if ($isApprover) $new = ['status' => 'approved', 'approved_by' => $me['id'], 'approved_at' => $now];
+                if ($isApprover) {
+                    $new = ['status' => 'approved', 'approved_by' => $me['id'], 'approved_at' => $now];
+                    if ($isSales) $new['sales_user_id'] = $me['id'];
+                }
                 break;
             case 'return':
             case 'reject':
-                if ($isSales || $isApprover) {
+                if ($isApprover) {
                     if ($reason === '') {
                         return redirect()->back()->with('error', 'A reason is required.');
                     }
@@ -151,10 +153,7 @@ class Invoices extends BaseController
         Hb::logInvoice($id, $action, ['status' => $st], ['status' => $new['status']], $reason ?: null);
         audit('invoice', $id, $action, $reason ?: null);
         $no = $inv['invoice_no'] ?: '#' . $id;
-        if ($action === 'verify') {
-            \App\Libraries\Notify::approversOf((int) $inv['field_user_id'], 'Invoice to approve', $no . ' from ' . $inv['field_name'] . ' was verified by Sales.', 'admin/invoices/' . $id);
-        }
-        \App\Libraries\Notify::to((int) $inv['field_user_id'], 'Invoice ' . ['verify' => 'verified', 'approve' => 'approved', 'return' => 'returned', 'reject' => 'rejected'][$action], $no . ($reason !== '' ? ' - ' . $reason : ''), 'admin/invoices/' . $id, 'field/invoices/' . $id);
+        \App\Libraries\Notify::to((int) $inv['field_user_id'], 'Invoice ' . ['approve' => 'approved', 'return' => 'returned', 'reject' => 'rejected'][$action], $no . ($reason !== '' ? ' - ' . $reason : ''), 'admin/invoices/' . $id, 'field/invoices/' . $id);
 
         $msg = $action === 'approve' ? 'Invoice approved. Amount now counts in sales and target progress.' : 'Invoice ' . $new['status'] . '.';
         return redirect()->to($me['role'] === 'sales_user' ? '/admin/invoices' : '/admin/invoices/' . $id)->with('success', $msg);

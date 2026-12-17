@@ -1,6 +1,6 @@
 /* Healthberry Track - offline-first field app.
  *  - plan:   visits, doctors, chemists, products, team point and settings are pulled from the server and kept in IndexedDB
- *  - outbox: attendance, visit punches and sales captured on the device are queued (with their photos) and pushed when online
+ *  - outbox: visit punches and sales captured on the device are queued (with their photos) and pushed when online
  *  Every queued item has a uid, so a retry can never create a duplicate on the server. */
 (function () {
   'use strict';
@@ -127,7 +127,7 @@
   function dropRejected(it) {
     return outAll().then(function (l) {
       var old = l.filter(function (i) {
-        return i.failed && i.type === it.type && (it.type === 'attendance' || (it.type === 'punch' && i.fields.visit_id === it.fields.visit_id));
+        return i.failed && i.type === it.type && it.type === 'punch' && i.fields.visit_id === it.fields.visit_id;
       });
       return Promise.all(old.map(function (i) { return outDel(i.uid); }));
     });
@@ -221,84 +221,6 @@
   function working(text) { if (window.Swal) Swal.fire({ title: text, allowOutsideClick: false, showConfirmButton: false, didOpen: function () { Swal.showLoading(); } }); }
   function done() { if (window.Swal && Swal.isVisible()) Swal.close(); }
 
-  // ---------- attendance state ----------
-  /** Today's attendance still waiting to upload. A rejected one does not count. */
-  function queuedAttendance(items) {
-    return (items || []).filter(function (i) { return i.type === 'attendance' && !i.failed && ymd(i.captured_ms) === ymd(Date.now()); })[0];
-  }
-  function attendanceDone(items) {
-    if (plan && plan.attendance && plan.attendance.marked && plan.today === ymd(Date.now())) return true;
-    return !!queuedAttendance(items);
-  }
-  /** Attendance needs a team with a point on the map to check the location against. */
-  function hasPoint() { return !!(plan && plan.team && plan.team.lat != null && plan.team.lng != null); }
-  var NO_POINT = 'Your attendance point is not set. Ask the admin to add you to a team with an attendance point.';
-
-  // =====================================================  PAGE: attendance
-  function pageAttendance(root) {
-    function draw(items) {
-      if (!plan) { root.innerHTML = '<div class="hbf-card hbf-muted" style="text-align:center">Connect to the internet once so your team location can be loaded.</div>'; return; }
-      var t = plan.team, marked = attendanceDone(items), local = queuedAttendance(items);
-      var rejected = items.filter(function (i) { return i.type === 'attendance' && i.failed; });
-      var h = '';
-      if (plan.holiday) h += '<div class="hbf-note wait" style="margin-bottom:10px">Today is a holiday: ' + esc(plan.holiday) + '</div>';
-      h += '<div class="hbf-card" style="text-align:center">';
-      if (marked) {
-        var at = plan.attendance.marked_at ? new Date(plan.attendance.marked_at.replace(' ', 'T')).getTime() : null;
-        h += '<div class="hbf-bigok">&#10003;</div><h3>Attendance marked</h3><div class="hbf-muted">' + esc(new Date().toDateString()) + (at ? ' · ' + hhmm(at) : local ? ' · ' + hhmm(local.captured_ms) : '') + '</div>';
-        if (local) h += '<div class="hbf-note wait">' + (navigator.onLine ? 'Uploading. Waiting for the server to confirm.' : 'Saved on this device. It will upload automatically when you are online.') + '</div>';
-      } else if (!hasPoint()) {
-        h += '<h3>Attendance not available</h3><div class="hbf-note bad">' + NO_POINT + '</div>';
-      } else {
-        h += '<h3>Mark today\'s attendance</h3>';
-        h += '<div class="hbf-muted" style="margin:6px 0">Go to <b>' + esc(t.label || t.name) + '</b> (' + esc(t.name) + ') and mark attendance within <b>' + t.radius_m + ' m</b>.</div>' +
-          '<div id="attDist" class="hbf-distpill">Checking your distance...</div>';
-        h += '<button class="hbf-btn" id="attGo" style="margin-top:10px">' + 'Mark today\'s attendance' + '</button><div class="hbf-muted" style="margin-top:8px">A selfie will be taken and saved with the time and your location.</div>';
-      }
-      rejected.forEach(function (f) {
-        h += '<div class="hbf-note bad">Attempt on ' + esc(new Date(f.captured_ms).toDateString()) + ' at ' + hhmm(f.captured_ms) + ' was not accepted: ' + esc(f.error) + ' <button class="hbf-link" data-dismiss="' + f.uid + '">Dismiss</button></div>';
-      });
-      h += '</div>';
-      root.innerHTML = h;
-      var go = $('#attGo', root); if (go) go.onclick = mark;
-      if (!marked && hasPoint()) { watchDist(); showDist(); }
-    }
-    var watching = false, here = null;
-    // Always measured against the latest plan, so a moved team point or new radius shows straight away.
-    function showDist() {
-      var el = $('#attDist'), t = plan && plan.team; if (!el || !here || !t || t.lat == null) return;
-      var d = dist(here.lat, here.lng, t.lat, t.lng), ok = d <= t.radius_m;
-      el.className = 'hbf-distpill ' + (ok ? 'ok' : 'far');
-      el.textContent = ok ? 'You are inside the area (' + fmtDist(d) + ' from the point)' : fmtDist(d) + ' away - get within ' + t.radius_m + ' m';
-    }
-    function watchDist() {
-      if (watching || !navigator.geolocation) return; watching = true;
-      navigator.geolocation.watchPosition(function (p) { here = { lat: p.coords.latitude, lng: p.coords.longitude }; showDist(); },
-        function () { var el = $('#attDist'); if (el) el.textContent = 'Location unavailable. Allow location access.'; }, { enableHighAccuracy: true, maximumAge: 5000 });
-    }
-    root.addEventListener('click', function (e) {
-      var x = e.target.closest('[data-dismiss]'); if (x) outDel(x.getAttribute('data-dismiss')).then(function () { badge(); refresh(); });
-    });
-    function mark() {
-      working('Getting your location...');
-      // Check against the server's current team point, not only the copy saved on the device (waits at most 5 s).
-      var latest = Promise.race([refreshPlan(), new Promise(function (r) { setTimeout(r, 5000); })]);
-      Promise.all([position(), latest]).then(function (got) {
-        var pos = got[0], t = plan && plan.team;
-        done();
-        if (!hasPoint()) { refresh(); throw { msg: NO_POINT }; }
-        var d = dist(pos.lat, pos.lng, t.lat, t.lng);
-        if (d > t.radius_m) throw { msg: 'You are ' + fmtDist(d) + ' from the team point. Move within ' + t.radius_m + ' m to mark attendance.' };
-        return capture('user', 'Take a selfie for attendance').then(function (blob) { return { pos: pos, blob: blob }; });
-      }).then(function (d) {
-        return enqueue({ type: 'attendance', label: 'Attendance', lat: d.pos.lat, lng: d.pos.lng, photo: d.blob, fields: {} });
-      }).catch(function (e) { done(); if (e && e.cancel) return; alertBox('error', 'Could not mark attendance', (e && e.msg) || 'Please try again.'); });
-    }
-    function refresh() { outAll().then(draw); }
-    loadPlan().then(function (p) { refresh(); return refreshPlan(); }).then(refresh);
-    document.addEventListener('hbf:synced', refresh);
-  }
-
   // =====================================================  PAGE: visits
   function pageVisits(root) {
     var tab = location.hash === '#upcoming' ? 'upcoming' : 'today';
@@ -322,12 +244,11 @@
     }
     function draw(items) {
       if (!plan) { root.innerHTML = ownActions() + '<div class="hbf-card hbf-muted" style="text-align:center">Connect to the internet once to download your visit plan.</div>'; return; }
-      var today = ymd(Date.now()), att = attendanceDone(items), s = plan.settings;
+      var today = ymd(Date.now());
       var h = ownActions() + '<div class="hbf-seg"><a data-tab="today" class="' + (tab === 'today' ? 'on' : '') + '">Today</a><a data-tab="upcoming" class="' + (tab === 'upcoming' ? 'on' : '') + '">Upcoming</a></div>';
       h += '<div class="hbf-muted" style="margin:0 2px 8px">Plan saved on this device' + (plan.fetched ? ' · updated ' + hhmm(plan.fetched) : '') + (navigator.onLine ? '' : ' · <b>offline</b>') + '</div>';
       if (tab === 'today') {
         if (plan.holiday) h += '<div class="hbf-note wait" style="margin-bottom:10px">Holiday today: ' + esc(plan.holiday) + '</div>';
-        if (s.require_attendance && !att) h += '<a class="hbf-note bad" style="display:block;margin-bottom:10px;text-decoration:none" href="' + BASE + 'field/attendance"><b>Mark attendance first.</b> Visits can be marked after today\'s attendance. Tap to mark.</a>';
       }
       var list = plan.visits.filter(function (v) { return tab === 'today' ? v.date === today : v.date > today; });
       var last = null;
@@ -388,7 +309,6 @@
     function punch(id) {
       var v = plan.visits.filter(function (x) { return x.id === id; })[0]; if (!v) return;
       outAll().then(function (items) {
-        if (plan.settings.require_attendance && !attendanceDone(items)) { alertBox('info', 'Mark attendance first', 'Mark today\'s attendance, then mark your visits.'); return; }
         var last = recentFor(v, items);
         if (last) { var gap = (plan.settings.gap_min || 10) * 60000; return alertBox('warning', 'Duplicate call', 'You already marked ' + v.name + ' at ' + hhmm(last) + '. A repeat within ' + plan.settings.gap_min + ' minutes counts as a duplicate. Try again after ' + hhmm(last + gap) + '.'); }
         working('Getting your location...');
@@ -614,19 +534,6 @@
     draw();
   }
 
-  // =====================================================  home widget
-  function pageHome(root) {
-    function draw(items) {
-      if (!plan) { root.innerHTML = ''; return; }
-      var att = attendanceDone(items), q = items.filter(function (i) { return !i.failed; }).length;
-      root.innerHTML = '<a class="hbf-card hbf-attcard ' + (att ? 'ok' : 'todo') + '" href="' + BASE + 'field/attendance"><div class="ico">' + (att ? '&#10003;' : '&#128247;') + '</div><div style="flex:1"><b>' + (att ? 'Attendance marked' : 'Mark today\'s attendance') + '</b><div class="hbf-muted">' +
-        (plan.holiday ? 'Holiday: ' + esc(plan.holiday) : att ? 'You can now mark your visits.' : hasPoint() ? 'Selfie + location at your team point.' : 'Attendance point not set. Ask the admin.') + '</div></div>' + (q ? '<span class="hb-badge hb-badge-warning">' + q + ' waiting</span>' : '') + '</a>';
-    }
-    function refresh() { outAll().then(draw); }
-    loadPlan().then(function () { refresh(); return refreshPlan(); }).then(refresh);
-    document.addEventListener('hbf:synced', refresh);
-  }
-
   // ---------- boot ----------
   window.addEventListener('online', function () { badge(); refreshPlan().then(sync); });
   window.addEventListener('offline', badge);
@@ -637,12 +544,12 @@
   try {
     if (navigator.onLine && !sessionStorage.getItem('hbf-warm')) {
       sessionStorage.setItem('hbf-warm', '1');
-      ['field', 'field/visits', 'field/attendance', 'field/sales/new', 'field/invoices', 'field/more', 'field/doctors', 'field/doctors/new', 'field/chemists', 'field/chemists/new'].forEach(function (p) { fetch(BASE + p, { credentials: 'same-origin', headers: { 'X-HB-Page': '1' } }).catch(function () {}); });
+      ['field', 'field/visits', 'field/sales/new', 'field/invoices', 'field/more', 'field/doctors', 'field/doctors/new', 'field/chemists', 'field/chemists/new'].forEach(function (p) { fetch(BASE + p, { credentials: 'same-origin', headers: { 'X-HB-Page': '1' } }).catch(function () {}); });
     }
   } catch (e) {}
 
   var root = document.getElementById('hbfRoot');
-  var pages = { attendance: pageAttendance, visits: pageVisits, sale: pageSale, home: pageHome, party: pageParty, parties: pageParties };
+  var pages = { visits: pageVisits, sale: pageSale, party: pageParty, parties: pageParties };
   if (root && pages[PAGE]) pages[PAGE](root);
 
   /** Called on sign-out: remove everything that belongs to this device user. */

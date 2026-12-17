@@ -37,6 +37,25 @@ class Hb
         return trim((string) ($row['city'] ?? ''));
     }
 
+    /** City to plan in: the one asked for, else the user's own. Returns [city, all cities that have active doctors]. */
+    public static function planCity(int $userId, string $asked): array
+    {
+        $own    = self::userCity($userId);
+        $cities = array_column(self::db()->table('doctors')->select('city')->distinct()->where('status', 'active')->where('city IS NOT NULL', null, false)->where('city !=', '')->get()->getResultArray(), 'city');
+        if ($own !== '' && ! in_array($own, $cities, true)) {
+            $cities[] = $own;
+        }
+        sort($cities);
+        $city = in_array($asked, $cities, true) ? $asked : ($own !== '' ? $own : ($cities[0] ?? ''));
+
+        return [$city, $cities];
+    }
+
+    public static function cityDoctors(string $city): array
+    {
+        return $city === '' ? [] : self::db()->table('doctors')->select('id, name, area, clinic_name')->where('status', 'active')->where('city', $city)->orderBy('name')->get()->getResultArray();
+    }
+
     /** Valid calls for the day: unique doctors with a valid (checked-in/completed) visit. Chemist and repeat calls are ignored. */
     public static function dailyDoctorCount(int $userId, string $date): int
     {
@@ -50,8 +69,16 @@ class Hb
         return (int) ($row['c'] ?? 0);
     }
 
-    public static function dailyTarget(): int
+    /** Daily doctor-call target of one user; without a user, the default given to new users. */
+    public static function dailyTarget(?int $userId = null): int
     {
+        if ($userId) {
+            $row = self::db()->table('users')->select('daily_call_target')->where('id', $userId)->get()->getRowArray();
+            if ($row && (int) $row['daily_call_target'] > 0) {
+                return (int) $row['daily_call_target'];
+            }
+        }
+
         return (int) setting_val('daily_doctor_target', 6);
     }
 

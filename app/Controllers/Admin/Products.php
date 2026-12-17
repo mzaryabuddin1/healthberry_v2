@@ -7,6 +7,8 @@ use App\Libraries\Hb;
 
 class Products extends BaseController
 {
+    public const ATTACH_TYPES = ['pdf', 'ppt', 'pptx', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'jpg', 'jpeg', 'png', 'webp'];
+
     public function index()
     {
         $rows = db_connect()->table('products')->orderBy('name')->get()->getResultArray();
@@ -55,7 +57,8 @@ class Products extends BaseController
         $imgMimes = ['image/jpeg', 'image/png', 'image/webp'];
         [$img, $e1]  = Hb::saveUpload($this->request->getFile('image'), 'products', $imgMimes, 4 * 1048576, 'Product picture');
         [$leaf, $e2] = Hb::saveUpload($this->request->getFile('leaflet'), 'products', array_merge($imgMimes, ['application/pdf']), 10 * 1048576, 'Leaflet');
-        $errors = array_values(array_filter([$e1, $e2]));
+        [$att, $attName, $e3] = $this->saveAttachment($this->request->getFile('attachment'));
+        $errors = array_values(array_filter([$e1, $e2, $e3]));
         if ($errors) {
             return redirect()->back()->withInput()->with('errors', $errors);
         }
@@ -64,6 +67,12 @@ class Products extends BaseController
         }
         if ($leaf) {
             $row['leaflet'] = $leaf;
+        }
+        if ($att) {
+            $row['attachment']      = $att;
+            $row['attachment_name'] = $attName;
+        } elseif (! empty($post['remove_attachment'])) {
+            $row['attachment'] = $row['attachment_name'] = null;
         }
 
         $db = db_connect();
@@ -77,6 +86,33 @@ class Products extends BaseController
             audit('product', (int) $db->insertID(), 'created');
         }
         return redirect()->to('/admin/products')->with('success', 'Product saved. Existing invoices keep their saved prices.');
+    }
+
+    /** Office documents, PDF and pictures. Returns [path, original name, error]; no file chosen => all null. */
+    private function saveAttachment($file): array
+    {
+        if (! $file || $file->getError() === UPLOAD_ERR_NO_FILE) {
+            return [null, null, null];
+        }
+        if (! $file->isValid() || $file->hasMoved()) {
+            return [null, null, 'The attachment could not be uploaded. It may be too large.'];
+        }
+        // Checked by extension: the stored name is random and keeps only one of these, so nothing can be executed.
+        $ext = strtolower(pathinfo($file->getClientName(), PATHINFO_EXTENSION));
+        if (! in_array($ext, self::ATTACH_TYPES, true)) {
+            return [null, null, 'The attachment must be a PowerPoint, PDF, Word, Excel or image file.'];
+        }
+        if ($file->getSize() > 20 * 1048576) {
+            return [null, null, 'The attachment is too large (max 20 MB).'];
+        }
+        if (! is_dir(FCPATH . 'uploads/products')) {
+            mkdir(FCPATH . 'uploads/products', 0775, true);
+        }
+        $name = bin2hex(random_bytes(16)) . '.' . $ext;
+        $original = mb_substr(basename($file->getClientName()), -150);
+        $file->move(FCPATH . 'uploads/products', $name);
+
+        return ['uploads/products/' . $name, $original, null];
     }
 
     public function toggle(int $id)

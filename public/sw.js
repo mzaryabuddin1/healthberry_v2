@@ -1,5 +1,5 @@
 /* Healthberry Track service worker: app-shell caching + offline fallback */
-const VERSION = 'hb-v6';
+const VERSION = 'hb-v7';
 const PAGES = 'hb-pages-v1'; // field app pages, kept so the app opens offline
 const SHELL = [
   '/offline.html',

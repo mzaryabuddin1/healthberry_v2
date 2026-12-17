@@ -6,7 +6,6 @@ use App\Controllers\BaseController;
 
 /**
  * Team management (Super Admin). A user belongs to at most one team (users.team_id).
- * Each team has an attendance point + radius on the map; members mark daily attendance there.
  */
 class Teams extends BaseController
 {
@@ -43,19 +42,8 @@ class Teams extends BaseController
     {
         $db = db_connect();
         $p  = $this->request->getPost();
-        $ok = $this->validateData($p, [
-            'name'     => 'required|min_length[2]|max_length[120]',
-            'radius_m' => 'required|is_natural_no_zero|greater_than_equal_to[20]|less_than_equal_to[5000]',
-            'lat'      => 'permit_empty|decimal|greater_than_equal_to[-90]|less_than_equal_to[90]',
-            'lng'      => 'permit_empty|decimal|greater_than_equal_to[-180]|less_than_equal_to[180]',
-        ], ['radius_m' => ['greater_than_equal_to' => 'Radius must be between 20 and 5000 metres.', 'less_than_equal_to' => 'Radius must be between 20 and 5000 metres.']]);
-        if (! $ok) {
+        if (! $this->validateData($p, ['name' => 'required|min_length[2]|max_length[120]'])) {
             return redirect()->back()->withInput()->with('errors', array_values($this->validator->getErrors()));
-        }
-        $lat = ($p['lat'] ?? '') !== '' ? (float) $p['lat'] : null;
-        $lng = ($p['lng'] ?? '') !== '' ? (float) $p['lng'] : null;
-        if (($lat === null) !== ($lng === null)) {
-            return redirect()->back()->withInput()->with('error', 'Set both latitude and longitude, or clear both.');
         }
         if ($db->table('teams')->where('name', trim($p['name']))->where('id !=', $id ?? 0)->countAllResults()) {
             return redirect()->back()->withInput()->with('error', 'A team with this name already exists.');
@@ -88,8 +76,7 @@ class Teams extends BaseController
 
         $now = date('Y-m-d H:i:s');
         $row = [
-            'name' => trim($p['name']), 'manager_id' => $managerId, 'lat' => $lat, 'lng' => $lng,
-            'radius_m' => (int) $p['radius_m'], 'location_label' => trim((string) ($p['location_label'] ?? '')) ?: null,
+            'name' => trim($p['name']), 'manager_id' => $managerId,
             'is_active' => isset($p['is_active']) ? 1 : 0, 'updated_at' => $now,
         ];
 

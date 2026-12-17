@@ -54,6 +54,9 @@ class Reports extends BaseController
         return view('admin/reports', [
             'title' => 'Reports', 'tab' => $tab, 'tabs' => self::TABS, 'cols' => $cols, 'rows' => $rows,
             'from' => $from, 'to' => $to, 'uid' => $uid, 'users' => $uq->orderBy('name')->get()->getResultArray(),
+            'doctor' => (int) ($g['doctor'] ?? 0), 'chemist' => (int) ($g['chemist'] ?? 0),
+            'doctors' => $tab === 'invoices' ? $this->invoicedParties($db, 'doctors', 'doctor_id', 'name', $ids) : [],
+            'chemists' => $tab === 'invoices' ? $this->invoicedParties($db, 'chemists', 'chemist_id', 'shop_name', $ids) : [],
         ]);
     }
 
@@ -67,36 +70,44 @@ class Reports extends BaseController
         return [['Date', 'User', 'Doctor/Chemist', 'Type', 'Status', 'Check-in time', 'Distance (m)', 'With manager', 'Cancel / reject reason'], $rows];
     }
 
+    /** One line per person per day: calls against the target and how the day was marked. */
     private function r_attendance($db, $from, $to, $scope, $g): array
     {
-        $q = $db->table('visits v')->select('v.visit_date, u.name AS u, COUNT(DISTINCT CASE WHEN v.target_type="doctor" THEN v.doctor_id END) AS uniq, COUNT(*) AS calls')
+        $q = $db->table('visits v')->select('v.visit_date, v.assigned_to, u.name AS u, u.daily_call_target AS target, COUNT(DISTINCT CASE WHEN v.target_type="doctor" THEN v.doctor_id END) AS uniq, COUNT(*) AS calls', false)
             ->join('users u', 'u.id = v.assigned_to')->whereIn('v.status', ['checked_in', 'completed'])
             ->where('v.visit_date >=', $from)->where('v.visit_date <=', $to);
         if ($scope !== null) $q->whereIn('v.assigned_to', $scope);
-        $target = Hb::dailyTarget();
-        $rows = [];
-        foreach ($q->groupBy('v.visit_date, v.assigned_to')->orderBy('v.visit_date', 'DESC')->get()->getResultArray() as $r) {
-            $rows[] = [$r['visit_date'], $r['u'], $r['uniq'] . '/' . $target, $r['calls'] - $r['uniq'] > 0 ? $r['calls'] - $r['uniq'] : 0, (int) $r['uniq'] >= $target ? 'Complete' : 'Incomplete'];
+        $days = [];
+        foreach ($q->groupBy('v.visit_date, v.assigned_to')->get()->getResultArray() as $r) {
+            $days[$r['visit_date'] . '|' . $r['assigned_to']] = [$r['visit_date'], $r['u'], $r['uniq'] . '/' . $r['target'], max(0, $r['calls'] - $r['uniq']), 'Below target', ''];
         }
+
+        $a = $db->table('attendance a')->select('a.*, u.name AS u, u.daily_call_target AS now_target')->join('users u', 'u.id = a.user_id')
+            ->where('a.att_date >=', $from)->where('a.att_date <=', $to);
+        if ($scope !== null) $a->whereIn('a.user_id', $scope);
+        foreach ($a->get()->getResultArray() as $r) {
+            $k = $r['att_date'] . '|' . $r['user_id'];
+            $days[$k] ??= [$r['att_date'], $r['u'], '0/' . ($r['target'] ?: $r['now_target']), 0, '', ''];
+            $days[$k][4] = ($r['status'] === 'present' ? 'Present' : 'Absent') . ($r['source'] === 'admin' ? ' (by admin)' : ($r['source'] === 'location' ? ' (team point)' : ''));
+            $days[$k][5] = (string) $r['note'];
+        }
+
         // Days on approved leave are listed too, so a missing day is explained.
         $leave = \App\Libraries\Leaves::days($scope, $from, $to);
         if ($leave) {
             $names = array_column($db->table('users')->select('id, name')->whereIn('id', array_keys($leave))->get()->getResultArray(), 'name', 'id');
             $work  = array_flip(\App\Libraries\UserStats::workingDays($from, $to));
-            $seen  = [];
-            foreach ($rows as $r) {
-                $seen[$r[0] . '|' . $r[1]] = true;
-            }
-            foreach ($leave as $uid => $days) {
-                foreach ($days as $d => $type) {
-                    if (isset($work[$d], $names[$uid]) && ! isset($seen[$d . '|' . $names[$uid]])) {
-                        $rows[] = [$d, $names[$uid], '-', '-', 'On leave (' . \App\Libraries\Leaves::label($type) . ')'];
+            foreach ($leave as $uid => $list) {
+                foreach ($list as $d => $type) {
+                    if (isset($work[$d], $names[$uid]) && ! isset($days[$d . '|' . $uid])) {
+                        $days[$d . '|' . $uid] = [$d, $names[$uid], '-', '-', 'On leave (' . \App\Libraries\Leaves::label($type) . ')', ''];
                     }
                 }
             }
-            usort($rows, static fn ($a, $b) => strcmp($b[0], $a[0]));
         }
-        return [['Date', 'User', 'Unique doctors', 'Repeat/other calls', 'Status'], $rows];
+        krsort($days);
+
+        return [['Date', 'User', 'Doctor calls / target', 'Repeat/other calls', 'Status', 'Note'], array_values($days)];
     }
 
     /** One line per person: working days, present, on leave, absent. */
@@ -121,13 +132,24 @@ class Reports extends BaseController
         return [['User', 'Type', 'From', 'To', 'Working days in period', 'Status', 'Reason', 'Decided by', 'Note'], $rows];
     }
 
+    /** Doctors or chemists that appear on an invoice, for the report filter. */
+    private function invoicedParties($db, string $table, string $col, string $name, ?array $ids): array
+    {
+        $q = $db->table('invoices i')->select("p.id, p.$name AS name")->distinct()->join("$table p", "p.id = i.$col")->where('i.status !=', 'draft');
+        if ($ids !== null) $q->whereIn('i.field_user_id', $ids);
+
+        return $q->orderBy('name')->get()->getResultArray();
+    }
+
     private function r_invoices($db, $from, $to, $scope, $g): array
     {
-        $q = $db->table('invoices i')->select('i.invoice_no, u.name AS u, COALESCE(d.name, c.shop_name) AS party, i.status, i.total, i.approved_at, i.created_at')
+        $q = $db->table('invoices i')->select('i.invoice_no, u.name AS u, COALESCE(d.name, "-") AS doc, COALESCE(c.shop_name, "-") AS chem, i.status, i.total, i.approved_at, i.created_at')
             ->join('users u', 'u.id = i.field_user_id')->join('doctors d', 'd.id = i.doctor_id', 'left')->join('chemists c', 'c.id = i.chemist_id', 'left')
             ->where('DATE(i.created_at) >=', $from)->where('DATE(i.created_at) <=', $to)->where('i.status !=', 'draft');
         if ($scope !== null) $q->whereIn('i.field_user_id', $scope);
-        return [['Invoice', 'Field user', 'Doctor/Chemist', 'Status', 'Total', 'Approved at', 'Created'], $q->orderBy('i.id', 'DESC')->get()->getResultArray()];
+        if (! empty($g['doctor'])) $q->where('i.doctor_id', (int) $g['doctor']);
+        if (! empty($g['chemist'])) $q->where('i.chemist_id', (int) $g['chemist']);
+        return [['Invoice', 'Field user', 'Doctor', 'Chemist', 'Status', 'Total', 'Approved at', 'Created'], $q->orderBy('i.id', 'DESC')->get()->getResultArray()];
     }
 
     private function r_products($db, $from, $to, $scope, $g): array

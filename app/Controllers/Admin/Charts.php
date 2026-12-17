@@ -72,7 +72,7 @@ class Charts extends BaseController
         $pid    = array_map('intval', array_column($people, 'id'));
         $hol    = UserStats::holidays($d0, $today);
         if ($pid) {
-            foreach ($db->table('attendance')->select('att_date, COUNT(*) AS c')->whereIn('user_id', $pid)->where('att_date >=', $d0)->groupBy('att_date')->get()->getResultArray() as $r) {
+            foreach ($db->table('attendance')->select('att_date, COUNT(*) AS c')->whereIn('user_id', $pid)->where('status', 'present')->where('att_date >=', $d0)->groupBy('att_date')->get()->getResultArray() as $r) {
                 if (isset($days[$r['att_date']])) {
                     $days[$r['att_date']]['present'] = (int) $r['c'];
                 }
@@ -81,7 +81,7 @@ class Charts extends BaseController
         $leave  = \App\Libraries\Leaves::days($pid, $d0, $today);
         $inOn   = [];
         if ($pid) {
-            foreach ($db->table('attendance')->select('user_id, att_date')->whereIn('user_id', $pid)->where('att_date >=', $d0)->get()->getResultArray() as $r) {
+            foreach ($db->table('attendance')->select('user_id, att_date')->whereIn('user_id', $pid)->where('status', 'present')->where('att_date >=', $d0)->get()->getResultArray() as $r) {
                 $inOn[(int) $r['user_id']][$r['att_date']] = true;
             }
         }
@@ -101,7 +101,7 @@ class Charts extends BaseController
         $byTeam = [];
         if ($pid) {
             $names  = array_column($db->table('teams')->select('id, name')->get()->getResultArray(), 'name', 'id');
-            $marked = array_map('intval', array_column($db->table('attendance')->select('user_id')->whereIn('user_id', $pid)->where('att_date', $today)->get()->getResultArray(), 'user_id'));
+            $marked = array_map('intval', array_column($db->table('attendance')->select('user_id')->whereIn('user_id', $pid)->where('att_date', $today)->where('status', 'present')->get()->getResultArray(), 'user_id'));
             foreach ($people as $pe) {
                 $k = (int) ($pe['team_id'] ?? 0);
                 $byTeam[$k] ??= ['name' => $k ? ($names[$k] ?? 'Team') : 'No team', 'present' => 0, 'leave' => 0, 'absent' => 0];
@@ -124,7 +124,26 @@ class Charts extends BaseController
         $gq     = $db->table('gift_stock_moves g')->select('i.name, SUM(g.qty) AS q')->join('gift_items i', 'i.id = g.gift_item_id')->where('g.type', 'given')->where('g.created_at >=', date('Y-m-d', strtotime('-90 days')))->groupBy('g.gift_item_id')->orderBy('q', 'DESC')->limit(8);
         $gifts  = $this->in($gq, 'g.field_user_id')->get()->getResultArray();
 
+        // ---- Doctor specialities: approved sales over the same six months
+        $spec = "COALESCE(NULLIF(d.specialty, ''), 'Not set')";
+        $sq   = $db->table('invoices i')->select("$spec AS spec, p.name AS product, SUM(ii.line_total * (1 - i.discount / 100)) AS amt", false)
+            ->join('doctors d', 'd.id = i.doctor_id')->join('invoice_items ii', 'ii.invoice_id = i.id')->join('products p', 'p.id = ii.product_id')
+            ->where('i.status', 'approved')->where('i.approved_at >=', $first)->groupBy('spec, ii.product_id')->orderBy('amt', 'DESC');
+        $bySpec = $topProduct = [];
+        foreach ($this->in($sq, 'i.field_user_id')->get()->getResultArray() as $r) {
+            $bySpec[$r['spec']] = ($bySpec[$r['spec']] ?? 0) + (float) $r['amt'];
+            $topProduct[$r['spec']] ??= ['label' => $r['spec'] . ': ' . $r['product'], 'amt' => round((float) $r['amt'])];   // rows come biggest first
+        }
+        arsort($bySpec);
+        $bySpec = array_slice($bySpec, 0, 10, true);
+        usort($topProduct, static fn ($a, $b) => $b['amt'] <=> $a['amt']);
+        $topProduct = array_slice($topProduct, 0, 10);
+
         return $this->response->setJSON([
+            'speciality' => [
+                'sales'   => ['labels' => array_keys($bySpec), 'data' => array_map('round', array_values($bySpec))],
+                'product' => ['labels' => array_column($topProduct, 'label'), 'data' => array_column($topProduct, 'amt')],
+            ],
             'sales' => [
                 'months' => array_column($months, 'label'), 'approved' => array_map('round', array_column($months, 'approved')), 'target' => array_map(fn ($m) => Hb::monthTarget($m, $this->ids), array_keys($months)), 'entered' => array_map('round', array_column($months, 'entered')),
                 'top' => ['labels' => array_column($top, 'name'), 'data' => array_map('round', array_column($top, 'amt'))],

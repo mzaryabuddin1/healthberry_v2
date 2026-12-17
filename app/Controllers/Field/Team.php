@@ -32,7 +32,7 @@ class Team extends BaseController
             'title' => 'My team', 'hbf' => '', 'members' => $members, 'today' => $today, 'me' => $me,
             'pendingInv' => db_connect()->table('invoices')->whereIn('field_user_id', Hb::scopeUserIds($me))->whereIn('status', ['submitted', 'verified'])->countAllResults(),
             'pendingLeave' => db_connect()->table('leaves')->whereIn('user_id', array_column($members, 'id') ?: [0])->where('status', 'pending')->countAllResults(),
-            'goal' => Hb::dailyTarget(), 'holiday' => reset($holiday) ?: null, 'team' => $team,
+            'goal' => Hb::dailyTarget((int) $me['id']), 'holiday' => reset($holiday) ?: null, 'team' => $team,
         ]);
     }
 
@@ -59,25 +59,11 @@ class Team extends BaseController
         $sel  = (int) ($this->request->getGet('user') ?: $me['id']);
         $users = array_merge([['id' => $me['id'], 'name' => $me['name'] . ' (me)']], array_map(static fn ($m) => ['id' => $m['id'], 'name' => $m['name']], array_filter($this->members(), static fn ($m) => $m['is_active'])));
 
+        [$city, $cities] = Hb::planCity((int) $me['id'], (string) $this->request->getGet('city'));
+
         return view('field/team_plan', [
             'title' => 'Plan visits', 'back' => 'field/team', 'hbf' => '', 'users' => $users, 'sel' => $sel, 'me' => $me,
-            'doctors'  => $this->cityParties('doctors'),
-            'chemists' => $this->cityParties('chemists'),
-            'city'     => Hb::userCity((int) $me['id']),
+            'city' => $city, 'cities' => $cities, 'doctors' => Hb::cityDoctors($city),
         ]);
-    }
-
-    /** Active doctors or chemists in the manager's city. */
-    private function cityParties(string $type): array
-    {
-        $city = Hb::userCity((int) current_user()['id']);
-        if ($city === '') {
-            return [];
-        }
-        $q = db_connect()->table($type === 'doctors' ? 'doctors' : 'chemists')->where('status', 'active')->where('city', $city);
-
-        return $type === 'doctors'
-            ? $q->select('id, name, area, clinic_name')->orderBy('name')->get()->getResultArray()
-            : $q->select('id, shop_name AS name, area')->orderBy('shop_name')->get()->getResultArray();
     }
 }

@@ -20,8 +20,12 @@ $kpis = [
     ['Attendance', $pct($s['attendance_pct']), $s['present'] . ' of ' . $s['work_days'] . ' working days' . ($s['leave_days'] ? ' · ' . $s['leave_days'] . ' on leave' : ''), $s['attendance_pct'] === null ? '' : ($s['attendance_pct'] >= 90 ? 'good' : ($s['attendance_pct'] >= 70 ? 'mid' : 'bad'))],
     ['Valid calls', (string) $s['calls_total'], 'goal met on ' . $s['goal_days'] . ' day(s) · ' . $goal . '/day', $s['calls_pct'] === null ? '' : ($s['calls_pct'] >= 90 ? 'good' : ($s['calls_pct'] >= 60 ? 'mid' : 'bad'))],
     ['Visits completed', (string) $v['completed'], $v['missed'] . ' missed · ' . $s['duplicates'] . ' duplicate' . ($s['duplicates'] === 1 ? '' : 's'), ''],
-    ['Approved sales', money($s['approved_total']), money($s['entered_total']) . ' entered', ''],
+    [$s['team_sales'] === null ? 'Approved sales' : 'Own approved sales', money($s['approved_total']), money($s['entered_total']) . ' entered', ''],
 ];
+if ($s['team_sales'] !== null) {
+    $t = $s['team_sales'];
+    $kpis[] = ['Team approved sales', money($t['approved']), money($t['entered']) . ' entered · ' . $t['members'] . ' member' . ($t['members'] === 1 ? '' : 's'), ''];
+}
 ?>
 <div class="hb-pmonth">
   <?php if (! $s['joined'] || $m['key'] > substr($s['joined'], 0, 7)): ?>
@@ -51,7 +55,7 @@ $kpis = [
 <div class="hb-pgrid" style="margin-top:14px">
   <div class="<?= $card ?>">
     <h3 class="hb-ptitle">Sales status <small>(entered this month)</small></h3>
-    <?php foreach (['submitted' => 'Waiting verification', 'verified' => 'Verified', 'approved' => 'Approved', 'returned' => 'Returned', 'rejected' => 'Rejected'] as $k => $lab): $r = $s['sales_status'][$k] ?? null; if (! $r) continue; ?>
+    <?php foreach (['submitted' => 'Waiting approval', 'verified' => 'Verified', 'approved' => 'Approved', 'returned' => 'Returned', 'rejected' => 'Rejected'] as $k => $lab): $r = $s['sales_status'][$k] ?? null; if (! $r) continue; ?>
       <div class="<?= $ui ?>-kv"><span><?= $lab ?> (<?= $r['count'] ?>)</span><b><?= money($r['amount']) ?></b></div>
     <?php endforeach; ?>
     <?php if (! $s['sales_status']): ?><div class="hb-sub">No sales entered in this month.</div><?php endif; ?>

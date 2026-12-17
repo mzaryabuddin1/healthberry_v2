@@ -4,13 +4,13 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
 
-/** Field rules the admin can tune: visit radius, duplicate-call window, daily goal, attendance and weekly off. */
+/** Field rules the admin can tune: visit radius, duplicate-call window, default call target and weekly off. */
 class Settings extends BaseController
 {
     public function index()
     {
         $v = [];
-        foreach (['geofence_radius_m' => 150, 'repeat_gap_min' => 10, 'daily_doctor_target' => 6, 'require_attendance' => 1, 'weekly_off' => 'Sun'] as $k => $d) {
+        foreach (['geofence_radius_m' => 150, 'repeat_gap_min' => 10, 'daily_doctor_target' => 6, 'weekly_off' => 'Sun'] as $k => $d) {
             $v[$k] = setting_val($k, $d);
         }
 
@@ -35,7 +35,6 @@ class Settings extends BaseController
             'geofence_radius_m'   => (string) (int) $p['geofence_radius_m'],
             'repeat_gap_min'      => (string) (int) $p['repeat_gap_min'],
             'daily_doctor_target' => (string) (int) $p['daily_doctor_target'],
-            'require_attendance'  => isset($p['require_attendance']) ? '1' : '0',
             'weekly_off'          => $off,
         ];
         $db = db_connect();

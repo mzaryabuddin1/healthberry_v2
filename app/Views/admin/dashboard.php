@@ -30,10 +30,10 @@
     <?php endif; ?>
   </div>
   <div class="hb-card hb-kpi">
-    <?= info_tip('Total strength is every active field user and manager. Present means they have marked attendance today. People on approved leave are shown separately.') ?>
+    <?= info_tip("Total strength is every active field user and manager. Present means they reached their daily doctor-call target today (or the Super Admin marked them present). People on approved leave are shown separately.") ?>
     <div class="lbl">Present vs total strength</div>
     <div class="num"><?= $kpi['present'] ?> <small>/ <?= $kpi['strength'] ?></small></div>
-    <div class="sub"><?= $kpi['leave'] ? $kpi['leave'] . ' on leave · ' : '' ?><?= $kpi['strength'] - $kpi['present'] - $kpi['leave'] ?> not marked (<?= $presentPct ?>% present)<?= $kpi['day_off'] ? ' · ' . esc($kpi['day_off']) : '' ?></div>
+    <div class="sub"><?= $kpi['leave'] ? $kpi['leave'] . ' on leave · ' : '' ?><?= $kpi['strength'] - $kpi['present'] - $kpi['leave'] ?> below target (<?= $presentPct ?>% present) · <?= $kpi['team_calls'] ?> of <?= $kpi['call_target'] ?> calls done<?= $kpi['day_off'] ? ' · ' . esc($kpi['day_off']) : '' ?></div>
     <div class="hb-progress"><span style="width:<?= $presentPct ?>%"></span></div>
   </div>
 </div>
@@ -55,7 +55,7 @@
 
 <?php if ($role === 'sales_user'): ?>
   <div class="hb-card hb-card-flush">
-    <div class="hb-card-head"><h2>Invoices <?= info_tip('The latest invoices. The ones waiting for your verification are listed first.') ?></h2><a class="hb-btn hb-btn-outline hb-btn-sm" href="<?= site_url('admin/invoices') ?>">View all</a></div>
+    <div class="hb-card-head"><h2>Invoices <?= info_tip('The latest invoices. The ones waiting for your approval are listed first.') ?></h2><a class="hb-btn hb-btn-outline hb-btn-sm" href="<?= site_url('admin/invoices') ?>">View all</a></div>
     <div class="hb-table-wrap">
       <table class="hb-table">
         <thead><tr><th>Invoice</th><th>Field user</th><th>Party</th><th>Total</th><th>Status</th><th></th></tr></thead>
@@ -113,8 +113,15 @@
   <section>
     <h2 class="hb-sectitle"><span class="dot" style="background:#f59e0b"></span> Attendance</h2>
     <div class="hb-pgrid two-one">
-      <div class="hb-card"><h3 class="hb-ptitle">Attendance rate <small>(% present, working days)</small> <?= info_tip('Share of field staff who marked attendance each day. Weekly off days and holidays are left blank, and people on approved leave are not counted that day.') ?></h3><div class="hb-chartbox"><div id="cAtt"></div></div></div>
-      <div class="hb-card"><h3 class="hb-ptitle">Today by team <?= info_tip('For each team, how many people have marked attendance today, how many are on leave and how many have not marked it.') ?></h3><div class="hb-chartbox"><div id="cTeams"></div></div><div class="hb-chartnote" data-empty="cTeams">No field users yet.</div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Attendance rate <small>(% present, working days)</small> <?= info_tip('Share of field staff who were present (daily call target reached) each day. Weekly off days and holidays are left blank, and people on approved leave are not counted that day.') ?></h3><div class="hb-chartbox"><div id="cAtt"></div></div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Today by team <?= info_tip('For each team, how many people are present today, how many are on leave and how many have not reached their target.') ?></h3><div class="hb-chartbox"><div id="cTeams"></div></div><div class="hb-chartnote" data-empty="cTeams">No field users yet.</div></div>
+    </div>
+  </section>
+  <section>
+    <h2 class="hb-sectitle"><span class="dot" style="background:#0d9488"></span> Doctor specialities <small class="hb-sub">(approved sales, last 6 months)</small></h2>
+    <div class="hb-pgrid">
+      <div class="hb-card"><h3 class="hb-ptitle">Top product by speciality <small>(PKR)</small> <?= info_tip('For each doctor speciality, the product with the highest approved sales. Only sales made to doctors are counted.') ?></h3><div class="hb-chartbox"><div id="cSpecProduct"></div></div><div class="hb-chartnote" data-empty="cSpecProduct">No approved sales to doctors yet.</div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Top sales by speciality <small>(PKR)</small> <?= info_tip('Approved sales to doctors, added up by the doctor\'s speciality.') ?></h3><div class="hb-chartbox"><div id="cSpecSales"></div></div><div class="hb-chartnote" data-empty="cSpecSales">No approved sales to doctors yet.</div></div>
     </div>
   </section>
   <section>

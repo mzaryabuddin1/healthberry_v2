@@ -18,6 +18,9 @@
       <div class="hb-filehint">JPG, PNG or WebP, up to 4 MB.<?= !empty($p["image"]) ? " Choose a new file to replace the current one." : "" ?></div></div>
     <div class="hb-field"><label>Leaflet</label><input class="hb-input" type="file" name="leaflet" accept="application/pdf,image/jpeg,image/png,image/webp">
       <div class="hb-filehint">PDF or image, up to 10 MB.<?php if (!empty($p["leaflet"])): ?> Current: <a href="<?= base_url($p["leaflet"]) ?>" target="_blank" rel="noopener" style="color:var(--hb-primary)">view leaflet</a>. Choose a new file to replace it.<?php endif; ?></div></div>
+    <div class="hb-field"><label>Attachment (optional)</label><input class="hb-input" type="file" name="attachment" accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.csv,.jpg,.jpeg,.png,.webp">
+      <div class="hb-filehint">One file: PowerPoint, PDF, Word, Excel or image, up to 20 MB.<?php if (! empty($p['attachment'])): ?> Current: <a href="<?= base_url($p['attachment']) ?>" download="<?= esc($p['attachment_name'], 'attr') ?>" style="color:var(--hb-primary)"><?= esc($p['attachment_name']) ?></a>. Choose a new file to replace it.<?php endif; ?></div>
+      <?php if (! empty($p['attachment'])): ?><label style="display:flex;gap:8px;align-items:center;font-weight:500;margin-top:6px"><input type="checkbox" name="remove_attachment" value="1"> Remove attachment</label><?php endif; ?></div>
     <div class="hb-field"><label>Status</label><label style="display:flex;gap:8px;align-items:center;font-weight:500;min-height:42px"><input type="checkbox" name="is_active" value="1" <?= ($p['is_active'] ?? 1) ? 'checked' : '' ?>> Active</label></div>
   </div>
   <div class="hb-actions"><button class="hb-btn hb-btn-primary">Save product</button><a class="hb-btn hb-btn-outline" href="<?= site_url('admin/products') ?>">Cancel</a></div>

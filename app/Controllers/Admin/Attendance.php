@@ -3,10 +3,11 @@
 namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
+use App\Libraries\DayAttendance;
 use App\Libraries\Hb;
 use App\Libraries\UserStats;
 
-/** Daily attendance roll: who is in, when, how far from the team point, with the selfie. */
+/** Daily attendance roll: calls against each person's target, sign-in photos and manual marking. */
 class Attendance extends BaseController
 {
     public function index()
@@ -21,9 +22,10 @@ class Attendance extends BaseController
         $ids    = Hb::scopeUserIds($me);
 
         $q = $db->table('users u')
-            ->select('u.id, u.name, u.role, u.team_id, t.name AS team_name, t.radius_m, a.marked_at, a.distance_m, a.photo, a.synced_at')
+            ->select('u.id, u.name, u.role, u.daily_call_target, t.name AS team_name, a.marked_at, a.status, a.source, a.note, m.name AS marker')
             ->join('teams t', 't.id = u.team_id', 'left')
             ->join('attendance a', "a.user_id = u.id AND a.att_date = " . $db->escape($date), 'left', false)
+            ->join('users m', 'm.id = a.marked_by', 'left')
             ->whereIn('u.role', ['field_user', 'manager'])->where('u.is_active', 1)
             // Leave out people whose account did not exist yet on that date.
             ->groupStart()->where('u.created_at', null)->orWhere('u.created_at <=', $date . ' 23:59:59')->orWhere('a.marked_at IS NOT NULL', null, false)->groupEnd();
@@ -35,13 +37,45 @@ class Attendance extends BaseController
         }
         $rows = $q->orderBy('t.name')->orderBy('u.name')->get()->getResultArray();
 
-        $holiday = UserStats::holidays($date, $date)[$date] ?? null;
+        $calls = $photos = [];
+        foreach ($db->table('visits')->select('assigned_to, COUNT(DISTINCT doctor_id) AS c')->where('visit_date', $date)->where('target_type', 'doctor')
+            ->whereIn('status', ['checked_in', 'completed'])->groupBy('assigned_to')->get()->getResultArray() as $r) {
+            $calls[(int) $r['assigned_to']] = (int) $r['c'];
+        }
+        foreach ($db->table('login_photos')->where('created_at >=', $date . ' 00:00:00')->where('created_at <=', $date . ' 23:59:59')->orderBy('id')->get()->getResultArray() as $r) {
+            $photos[(int) $r['user_id']][] = $r;
+        }
 
         return view('admin/attendance/index', [
-            'title' => 'Attendance', 'rows' => $rows, 'date' => $date, 'team' => $teamId, 'holiday' => $holiday,
-            'off' => UserStats::isWeeklyOff($date),
+            'title' => 'Attendance', 'rows' => $rows, 'date' => $date, 'team' => $teamId, 'me' => $me,
+            'holiday' => UserStats::holidays($date, $date)[$date] ?? null,
+            'off' => UserStats::isWeeklyOff($date), 'calls' => $calls, 'photos' => $photos,
             'leave' => \App\Libraries\Leaves::on($date, $ids),
             'teams' => $db->table('teams')->select('id, name')->orderBy('name')->get()->getResultArray(),
         ]);
+    }
+
+    /** Super Admin only (route filter): mark anyone present or absent, or hand the day back to the call count. */
+    public function mark()
+    {
+        $p      = $this->request->getPost();
+        $userId = (int) ($p['user_id'] ?? 0);
+        $date   = (string) ($p['date'] ?? '');
+        $status = (string) ($p['status'] ?? '');
+        $user   = db_connect()->table('users')->where('id', $userId)->whereIn('role', ['field_user', 'manager'])->get()->getRowArray();
+
+        if (! $user || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date > date('Y-m-d') || ! in_array($status, ['present', 'absent', 'auto'], true)) {
+            return redirect()->back()->with('error', 'Attendance could not be changed.');
+        }
+        $note = trim((string) ($p['note'] ?? ''));
+        DayAttendance::set($userId, $date, $status, $note, (int) current_user()['id']);
+        audit('attendance', $userId, 'set_' . $status, $date . ($note !== '' ? ' - ' . $note : ''));
+
+        $label = ['present' => 'marked present', 'absent' => 'marked absent', 'auto' => 'back to automatic'][$status];
+        if ($status !== 'auto') {
+            \App\Libraries\Notify::to($userId, 'Attendance ' . $label, date('d M', strtotime($date)) . ($note !== '' ? ' - ' . $note : ''), 'admin/attendance?date=' . $date, 'field/attendance');
+        }
+
+        return redirect()->back()->with('success', $user['name'] . ': ' . $label . ' for ' . date('d M', strtotime($date)) . '.');
     }
 }

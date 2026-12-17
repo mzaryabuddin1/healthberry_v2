@@ -22,8 +22,8 @@ class Dashboard extends BaseController
 
         if ($user['role'] === 'sales_user') {
             $data['stats'] = [
-                ['Awaiting verification', $db->table('invoices')->where('status', 'submitted')->countAllResults(), 'receipt', 'Invoices sent from the field that nobody has verified yet.'],
-                ['Verified (with manager)', $db->table('invoices')->where('status', 'verified')->countAllResults(), 'check', 'Invoices already verified and now waiting for final approval.'],
+                ['Awaiting approval', $db->table('invoices')->whereIn('status', ['submitted', 'verified'])->countAllResults(), 'receipt', 'Invoices sent from the field that nobody has approved yet.'],
+                ['Approved by me', $db->table('invoices')->where('status', 'approved')->where('approved_by', $user['id'])->countAllResults(), 'check', 'Invoices you approved. They count in sales and targets.'],
                 ['Returned by me', $db->table('invoices')->where('status', 'returned')->where('sales_user_id', $user['id'])->countAllResults(), 'arrow-left', 'Invoices you sent back to the field user for correction.'],
             ];
             $data['queue'] = $db->table('invoices i')
@@ -49,7 +49,7 @@ class Dashboard extends BaseController
         $data['kpi'] = $this->kpi($ids);
 
         $pendingDocs = $db->table('doctors')->where('status', $user['role'] === 'super_admin' ? 'super_admin_review' : 'manager_review')->countAllResults();
-        $pendingInv  = $invQ()->where('status', $user['role'] === 'sales_user' ? 'submitted' : 'verified')->countAllResults();
+        $pendingInv  = $invQ()->whereIn('status', ['submitted', 'verified'])->countAllResults();
         // A manager decides their team's requests, not their own.
         $scopeLeave = static function () use ($db, $ids, $user) {
             $q = $db->table('leaves')->where('status', 'pending');
@@ -60,7 +60,7 @@ class Dashboard extends BaseController
         };
         $data['approvals'] = [
             ['Doctor approvals', $pendingDocs, site_url('admin/doctors?status=' . ($user['role'] === 'super_admin' ? 'super_admin_review' : 'manager_review'))],
-            ['Invoices to approve', $pendingInv, site_url('admin/invoices?status=verified')],
+            ['Invoices to approve', $pendingInv, site_url('admin/invoices?status=submitted')],
             ['Leave requests', $scopeLeave(), site_url('admin/leaves?status=pending')],
             ['GPS exceptions', $visitQ()->where('exception_status', 'pending')->countAllResults(), site_url('admin/visits?exception=1')],
         ];
@@ -99,10 +99,14 @@ class Dashboard extends BaseController
 
         $holiday = \App\Libraries\UserStats::holidays($today, $today)[$today] ?? (\App\Libraries\UserStats::isWeeklyOff($today) ? 'Weekly off' : null);
 
-        $present = $all ? array_map('intval', array_column($db->table('attendance')->select('user_id')->whereIn('user_id', $all)->where('att_date', $today)->get()->getResultArray(), 'user_id')) : [];
+        $present = $all ? array_map('intval', array_column($db->table('attendance')->select('user_id')->whereIn('user_id', $all)->where('att_date', $today)->where('status', 'present')->get()->getResultArray(), 'user_id')) : [];
         $leave   = count(array_diff(array_keys(\App\Libraries\Leaves::on($today, $all)), $present));
 
+        $callTarget = $all ? (int) ($db->table('users')->selectSum('daily_call_target', 't')->whereIn('id', $all)->get()->getRowArray()['t'] ?? 0) : 0;
+
         return [
+            'call_target' => $callTarget,
+            'team_calls'  => count(array_filter($called, static fn ($c) => in_array((int) $c['assigned_to'], $all, true))),
             'reps'     => count($reps),
             'reps_out' => count(array_intersect($reps, array_map('intval', array_column($called, 'assigned_to')))),
             'calls'    => count($called),

@@ -3,16 +3,20 @@
 <?php if ($leaveToday): ?>
   <a class="hbf-card" style="display:block;text-decoration:none;color:inherit" href="<?= site_url('field/leaves') ?>"><b>You are on <?= esc(strtolower(\App\Libraries\Leaves::label($leaveToday))) ?> leave today.</b></a>
 <?php endif; ?>
-<?php $pct = $goal > 0 ? min(100, round($done / $goal * 100)) : 0; ?>
+<?php
+$pct     = $goal > 0 ? min(100, round($done / $goal * 100)) : 0;
+$byAdmin = $att && $att['source'] === 'admin';
+$present = $att ? $att['status'] === 'present' : false;
+$status  = $present ? 'Present' . ($byAdmin ? ' (marked by admin)' : ' - target complete')
+    : ($byAdmin ? 'Marked absent by admin' : ($done >= $goal ? 'Present - target complete' : ($goal - $done) . ' more doctor call(s) to be marked present'));
+?>
 
 <div class="hbf-hero">
   <div class="hbf-muted" style="color:#cfe9d8">Today's attendance</div>
   <div class="big"><?= $done ?>/<?= $goal ?> doctors</div>
-  <div class="hbf-muted" style="color:#cfe9d8"><?= $done >= $goal ? 'Complete - great work!' : 'Incomplete - ' . ($goal - $done) . ' more valid doctor call(s) needed' ?></div>
+  <div class="hbf-muted" style="color:#cfe9d8"><?= esc($status) ?></div>
   <div class="progress"><span style="width:<?= $pct ?>%"></span></div>
 </div>
-
-<div id="hbfRoot"></div>
 
 <?php foreach ($targets as $t):
     $upcoming = $t['period_start'] > date('Y-m-d');

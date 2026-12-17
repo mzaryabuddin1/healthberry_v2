@@ -5,6 +5,7 @@ namespace App\Controllers\Field;
 use App\Controllers\Admin\Parties;
 use App\Controllers\Admin\Visits as AdminVisits;
 use App\Controllers\BaseController;
+use App\Libraries\DayAttendance;
 use App\Libraries\Hb;
 use App\Libraries\PartySpec;
 
@@ -24,9 +25,7 @@ class Sync extends BaseController
         $today = date('Y-m-d');
         $gap   = (int) setting_val('repeat_gap_min', 10);
 
-        $user = $db->table('users')->select('id, name, role, team_id')->where('id', $me['id'])->get()->getRowArray();
-        $team = $user['team_id'] ? $db->table('teams')->select('id, name, lat, lng, radius_m, location_label')->where('id', $user['team_id'])->where('is_active', 1)->get()->getRowArray() : null;
-        $att  = $db->table('attendance')->where('user_id', $me['id'])->where('att_date', $today)->get()->getRowArray();
+        $att  = $db->table('attendance')->where('user_id', $me['id'])->where('att_date', $today)->where('status', 'present')->get()->getRowArray();
 
         $visits = $db->table('visits v')
             ->select('v.id, v.visit_date, v.target_type, v.status, v.window_start, v.window_end, v.result, v.with_manager, v.completed_at, d.id AS doctor_id, d.name AS doctor_name, d.clinic_name, d.area AS d_area, d.address AS d_address, d.lat AS d_lat, d.lng AS d_lng, c.id AS chemist_id, c.shop_name AS chemist_name, c.area AS c_area, c.address AS c_address, c.lat AS c_lat, c.lng AS c_lng')
@@ -63,16 +62,29 @@ class Sync extends BaseController
             'now'      => time() * 1000,
             'today'    => $today,
             'user'     => ['id' => (int) $me['id'], 'name' => $me['name'], 'role' => $me['role']],
-            'settings' => ['radius_m' => (int) setting_val('geofence_radius_m', 150), 'gap_min' => $gap, 'require_attendance' => (int) setting_val('require_attendance', 1)],
+            'settings' => ['radius_m' => (int) setting_val('geofence_radius_m', 150), 'gap_min' => $gap],
             'holiday'  => $hol['title'] ?? null,
             'attendance' => ['marked' => (bool) $att, 'marked_at' => $att['marked_at'] ?? null],
-            'team'     => $team ? ['id' => (int) $team['id'], 'name' => $team['name'], 'lat' => $team['lat'] !== null ? (float) $team['lat'] : null, 'lng' => $team['lng'] !== null ? (float) $team['lng'] : null, 'radius_m' => (int) $team['radius_m'], 'label' => $team['location_label']] : null,
             'visits'   => $out,
             'recent'   => $recent,
-            'doctors'  => $this->cityRows('doctors', $me['id']),
+            'doctors'  => $this->withPlanned($this->cityRows('doctors', $me['id']), $out),
             'chemists' => $this->cityRows('chemists', $me['id']),
             'products' => array_map(static fn ($p) => ['id' => (int) $p['id'], 'name' => $p['name'], 'price' => ($p['tp'] === null || $p['tp'] === '') ? null : (float) $p['tp']], $db->table('products')->select('id, name, tp')->where('is_active', 1)->orderBy('name')->get()->getResultArray()),
         ]);
+    }
+
+    /** Doctors planned in another city are added, so a sale can still be entered for them. */
+    private function withPlanned(array $doctors, array $visits): array
+    {
+        $have = array_flip(array_column($doctors, 'id'));
+        foreach ($visits as $v) {
+            if ($v['type'] === 'doctor' && ! isset($have[$v['party_id']])) {
+                $have[$v['party_id']] = true;
+                $doctors[] = ['id' => $v['party_id'], 'name' => $v['name'], 'area' => $v['area']];
+            }
+        }
+
+        return $doctors;
     }
 
     /** Active doctors or chemists in this user's city, for the offline plan. */
@@ -115,52 +127,12 @@ class Sync extends BaseController
         $lng = is_numeric($p['lng'] ?? null) ? (float) $p['lng'] : null;
 
         return match ($type) {
-            'attendance' => $this->attendance($uid, $ts, $lat, $lng),
+            // Still sent by a phone that queued it before attendance started following calls.
+            'attendance' => $this->reply(true, 'recorded', 'Attendance is now counted from your daily calls.'),
             'punch'      => $this->punch($uid, $ts, $lat, $lng, $p),
             'party'      => $this->party($uid, $p),
             default      => $this->sale($uid, $ts, $p),
         };
-    }
-
-    private function attendance(string $uid, int $ts, ?float $lat, ?float $lng)
-    {
-        $db   = db_connect();
-        $me   = current_user();
-        $date = date('Y-m-d', $ts);
-
-        if ($db->table('attendance')->where('client_uid', $uid)->countAllResults()) {
-            return $this->reply(true, 'recorded', 'Attendance already saved.');
-        }
-        if ($row = $db->table('attendance')->where('user_id', $me['id'])->where('att_date', $date)->get()->getRowArray()) {
-            return $this->reply(true, 'duplicate', 'Attendance for ' . date('d M', $ts) . ' was already marked at ' . date('H:i', strtotime($row['marked_at'])) . '.');
-        }
-
-        $u    = $db->table('users')->select('team_id')->where('id', $me['id'])->get()->getRowArray();
-        $team = $u && $u['team_id'] ? $db->table('teams')->where('id', $u['team_id'])->where('is_active', 1)->get()->getRowArray() : null;
-        // Without an attendance point there is nothing to verify against, so attendance is not accepted.
-        if (! $team || $team['lat'] === null || $team['lng'] === null) {
-            return $this->reply(false, 'rejected', 'Your attendance point is not set. Ask the admin to add you to a team with an attendance point.');
-        }
-        if ($lat === null || $lng === null) {
-            return $this->reply(false, 'rejected', 'Your location was not captured, so attendance cannot be verified.');
-        }
-        $dist = distance_m($lat, $lng, (float) $team['lat'], (float) $team['lng']);
-        if ($dist > (int) $team['radius_m']) {
-            return $this->reply(false, 'rejected', 'Attendance rejected: you were ' . round($dist) . ' m from the team point (allowed ' . (int) $team['radius_m'] . ' m).');
-        }
-        $photo = Hb::saveImage($this->request->getFile('photo'), 'attendance');
-        if (! $photo) {
-            return $this->reply(false, 'rejected', 'A photo of yourself is required for attendance.');
-        }
-
-        $now = date('Y-m-d H:i:s');
-        $db->table('attendance')->insert([
-            'user_id' => $me['id'], 'team_id' => $team['id'], 'att_date' => $date, 'marked_at' => date('Y-m-d H:i:s', $ts),
-            'lat' => $lat, 'lng' => $lng, 'distance_m' => $dist, 'photo' => $photo, 'client_uid' => $uid, 'synced_at' => $now, 'created_at' => $now,
-        ]);
-        audit('attendance', (int) $db->insertID(), 'marked');
-
-        return $this->reply(true, 'recorded', 'Attendance saved for ' . date('d M, H:i', $ts) . '.');
     }
 
     private function punch(string $uid, int $ts, ?float $lat, ?float $lng, array $p)
@@ -186,10 +158,6 @@ class Sync extends BaseController
         if ($v['visit_date'] !== $date) {
             return $this->reply(false, 'rejected', $label . ' was planned for ' . date('d M', strtotime($v['visit_date'])) . ', not ' . date('d M', $ts) . '.');
         }
-        if ((int) setting_val('require_attendance', 1) && ! $db->table('attendance')->where('user_id', $me['id'])->where('att_date', $date)->countAllResults()) {
-            return $this->reply(false, 'rejected', $label . ': attendance was not marked for ' . date('d M', $ts) . '. Mark attendance first.');
-        }
-
         $isDoc = $v['target_type'] === 'doctor';
         $pLat  = $isDoc ? $v['d_lat'] : $v['c_lat'];
         $pLng  = $isDoc ? $v['d_lng'] : $v['c_lng'];
@@ -242,6 +210,7 @@ class Sync extends BaseController
             'photo_clinic' => $photo, 'result' => $result ?: null, 'notes' => $notes, 'with_manager' => $withMgr, 'exception_status' => 'none', 'updated_at' => $now,
         ]);
         audit('visit', (int) $v['id'], 'punched', 'punch #' . $punchId);
+        DayAttendance::refresh((int) $me['id'], $v['visit_date']);
 
         return $this->reply(true, 'recorded', $label . ': visit saved.');
     }
@@ -316,7 +285,7 @@ class Sync extends BaseController
         $no = 'INV-' . date('ym', $ts) . '-' . str_pad((string) $id, 5, '0', STR_PAD_LEFT);
         $db->table('invoices')->where('id', $id)->update(['invoice_no' => $no]);
         $db->transComplete();
-        \App\Libraries\Notify::role('sales_user', 'Invoice to verify', $no . ' from ' . $me['name'] . ' (' . money($total) . ')', 'admin/invoices/' . $id);
+        \App\Libraries\Notify::role('sales_user', 'Invoice to approve', $no . ' from ' . $me['name'] . ' (' . money($total) . ')', 'admin/invoices/' . $id);
         Hb::logInvoice($id, 'submitted', null, ['total' => $total], 'Entered in the field app' . ($ts < time() - 120 ? ' (offline, synced later)' : ''));
 
         return $this->reply(true, 'recorded', 'Sale ' . $no . ' saved (' . money($total) . ').');

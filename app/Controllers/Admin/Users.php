@@ -78,6 +78,7 @@ class Users extends BaseController
             'role'     => 'in_list[super_admin,manager,field_user,sales_user]',
             'email'    => 'permit_empty|valid_email',
             'city'     => 'permit_empty|is_not_unique[cities.name]',
+            'daily_call_target' => 'permit_empty|is_natural_no_zero|less_than_equal_to[100]',
         ];
         if (! $id) {
             $rules['password'] = 'required|min_length[6]';
@@ -98,6 +99,11 @@ class Users extends BaseController
             'manager_id' => $role === 'field_user' ? ($me['role'] === 'manager' ? $me['id'] : (($p['manager_id'] ?? '') ?: null)) : null,
             'updated_at' => date('Y-m-d H:i:s'),
         ];
+        if (($p['daily_call_target'] ?? '') !== '') {
+            $row['daily_call_target'] = (int) $p['daily_call_target'];
+        } elseif (! $id) {
+            $row['daily_call_target'] = Hb::dailyTarget();
+        }
         if (! empty($p['password'])) {
             $row['password_hash'] = password_hash($p['password'], PASSWORD_DEFAULT);
         }
@@ -138,6 +144,8 @@ class Users extends BaseController
                 Notify::role('super_admin', 'New user waiting for approval', $row['name'] . ' (' . role_label($role) . ') was added by ' . $me['name'] . '. The account stays inactive until you approve it.', 'admin/users');
             }
         }
+        // A new target applies to today straight away.
+        \App\Libraries\DayAttendance::refresh($userId, date('Y-m-d'));
         if ($photo || ($id && ! empty($p['remove_photo']))) {
             Hb::setUserPhoto($userId, $photo);
         }

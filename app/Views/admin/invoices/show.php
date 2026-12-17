@@ -2,8 +2,8 @@
 <?= $this->section('content') ?>
 <?php
 $st = $inv['status'];
-$canVerify  = $me['role'] === 'sales_user' && $st === 'submitted';
-$canApprove = ($me['role'] === 'super_admin' || ($me['role'] === 'manager' && $inv['owner_role'] !== 'manager')) && $st === 'verified';
+$canApprove = in_array($st, ['submitted', 'verified'], true)
+    && (in_array($me['role'], ['super_admin', 'sales_user'], true) || ($me['role'] === 'manager' && $inv['owner_role'] !== 'manager'));
 ?>
 <div class="hb-grid hb-grid-2" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr));align-items:start">
   <div class="hb-card">
@@ -40,12 +40,11 @@ $canApprove = ($me['role'] === 'super_admin' || ($me['role'] === 'manager' && $i
   </div>
 
   <div>
-    <?php if ($canVerify || $canApprove): ?>
+    <?php if ($canApprove): ?>
     <div class="hb-card" style="margin-bottom:16px">
       <h2 style="font-size:16px;font-weight:700;margin:0 0 12px">Decision</h2>
       <div class="hb-actions" style="margin-bottom:12px">
-        <?php if ($canVerify): ?><form method="post" data-confirm="Mark this invoice as verified?" action="<?= site_url("admin/invoices/{$inv['id']}/verify") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-primary">Verify</button></form><?php endif; ?>
-        <?php if ($canApprove): ?><form method="post" data-confirm="Approve this invoice? Its amount will count in sales and targets." action="<?= site_url("admin/invoices/{$inv['id']}/approve") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-primary">Approve</button></form><?php endif; ?>
+        <form method="post" data-confirm="Approve this invoice? Its amount will count in sales and targets." action="<?= site_url("admin/invoices/{$inv['id']}/approve") ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-primary">Approve</button></form>
       </div>
       <form method="post" onsubmit="this.action=this.dataset.base+this.querySelector('select').value" data-base="<?= site_url("admin/invoices/{$inv['id']}/") ?>"><?= csrf_field() ?>
         <div class="hb-field"><label>Return or reject with reason</label>

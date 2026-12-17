@@ -34,7 +34,7 @@
       cfg.plotOptions = { bar: { horizontal: !!opts.horizontal, borderRadius: 5, columnWidth: '55%', barHeight: '60%' } };
       cfg.xaxis = { categories: cats, axisBorder: { show: false }, axisTicks: { show: false }, labels: opts.horizontal ? { formatter: opts.yfmt || undefined } : { rotate: 0, hideOverlappingLabels: true } };
       var mx = Math.max.apply(null, [0].concat.apply([], series.map(function (x) { return x.data.map(Number); })));
-      cfg.yaxis = opts.horizontal ? { labels: { maxWidth: 110 } } : { labels: { formatter: opts.yfmt || function (v) { return Math.round(v); } }, min: 0, max: mx === 0 ? 4 : undefined, tickAmount: mx > 0 && mx < 5 ? Math.ceil(mx) : (mx === 0 ? 4 : undefined), forceNiceScale: true };
+      cfg.yaxis = opts.horizontal ? { labels: { maxWidth: opts.labelWidth || 110 } } : { labels: { formatter: opts.yfmt || function (v) { return Math.round(v); } }, min: 0, max: mx === 0 ? 4 : undefined, tickAmount: mx > 0 && mx < 5 ? Math.ceil(mx) : (mx === 0 ? 4 : undefined), forceNiceScale: true };
       if (opts.goal != null) {
         cfg.chart.type = 'line';
         cfg.series.push({ name: 'Goal', type: 'line', data: cats.map(function () { return opts.goal; }) });

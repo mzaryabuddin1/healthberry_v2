@@ -23,6 +23,14 @@
       <?php else: ?>
         <span class="hb-pc-leaflet is-off">No leaflet</span>
       <?php endif; ?>
+      <?php if (! empty($r['attachment'])):
+          $ext = strtolower(pathinfo($r['attachment'], PATHINFO_EXTENSION)); ?>
+        <p class="hb-pc-sku" style="margin-top:8px;overflow-wrap:anywhere"><?= icon('file-text', 14) ?> <?= esc($r['attachment_name']) ?></p>
+        <?php if (in_array($ext, ['pdf', 'jpg', 'jpeg', 'png', 'webp'], true)): ?>
+          <a class="hb-pc-leaflet" href="<?= base_url($r['attachment']) ?>" target="_blank" rel="noopener"><?= icon('file-text', 16) ?> View file</a>
+        <?php endif; ?>
+        <a class="hb-pc-leaflet" href="<?= base_url($r['attachment']) ?>" download="<?= esc($r['attachment_name'], 'attr') ?>"><?= icon('download', 16) ?> Download file</a>
+      <?php endif; ?>
     </div>
   </article>
 <?php endforeach; ?>

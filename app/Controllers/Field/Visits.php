@@ -4,6 +4,7 @@ namespace App\Controllers\Field;
 
 use App\Controllers\BaseController;
 use App\Controllers\Admin\Visits as AdminVisits;
+use App\Libraries\DayAttendance;
 use App\Libraries\Hb;
 
 class Visits extends BaseController
@@ -39,21 +40,11 @@ class Visits extends BaseController
     {
         $db   = db_connect();
         $me   = current_user();
-        $city = Hb::userCity((int) $me['id']);
-        $docs = $db->table('doctors')->select('id, name, area, clinic_name')->where('status', 'active');
-        $chems = $db->table('chemists')->select('id, shop_name AS name, area')->where('status', 'active');
-        if ($city !== '') {
-            $docs->where('city', $city);
-            $chems->where('city', $city);
-        } else {
-            $docs->where('id', 0);
-            $chems->where('id', 0);
-        }
+        [$city, $cities] = Hb::planCity((int) $me['id'], (string) $this->request->getGet('city'));
 
         return view('field/plan', [
-            'title' => 'Plan my visits', 'back' => 'field/visits', 'hbf' => 'visits', 'me' => $me, 'city' => $city,
-            'doctors' => $docs->orderBy('name')->get()->getResultArray(),
-            'chemists' => $chems->orderBy('name')->get()->getResultArray(),
+            'title' => 'Plan my visits', 'back' => 'field/visits', 'hbf' => 'visits', 'me' => $me, 'city' => $city, 'cities' => $cities,
+            'doctors' => Hb::cityDoctors($city),
         ]);
     }
 
@@ -144,6 +135,7 @@ class Visits extends BaseController
         if (! $errors) {
             $db->table('visits')->where('id', $id)->update($upd + ['status' => 'checked_in', 'checkin_at' => date('Y-m-d H:i:s', $now), 'exception_status' => 'none']);
             audit('visit', $id, 'checked_in');
+            DayAttendance::refresh((int) $me['id'], $v['visit_date']);
             return redirect()->to('/field/visits/' . $id)->with('success', 'Checked in. Valid punch recorded.');
         }
 
@@ -172,6 +164,7 @@ class Visits extends BaseController
             'completed_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s'),
         ]);
         audit('visit', $id, 'completed');
+        DayAttendance::refresh((int) $v['assigned_to'], $v['visit_date']);
         return redirect()->to('/field/visits/' . $id)->with('success', 'Visit completed.');
     }
 }

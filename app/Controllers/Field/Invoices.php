@@ -103,9 +103,9 @@ class Invoices extends BaseController
         $db->table('invoices')->where('id', $id)->update($upd);
         Hb::logInvoice($id, $submit ? 'submitted' : 'draft_saved', null, ['total' => $total]);
         if ($submit) {
-            \App\Libraries\Notify::role('sales_user', 'Invoice to verify', ($inv['invoice_no'] ?: 'Invoice #' . $id) . ' from ' . current_user()['name'] . ' (' . money($total) . ')', 'admin/invoices/' . $id);
+            \App\Libraries\Notify::role('sales_user', 'Invoice to approve', ($inv['invoice_no'] ?: 'Invoice #' . $id) . ' from ' . current_user()['name'] . ' (' . money($total) . ')', 'admin/invoices/' . $id);
         }
 
-        return redirect()->to('/field/invoices/' . $id)->with('success', $submit ? 'Invoice submitted for Sales verification.' : 'Draft saved.');
+        return redirect()->to('/field/invoices/' . $id)->with('success', $submit ? 'Invoice submitted for approval.' : 'Draft saved.');
     }
 }

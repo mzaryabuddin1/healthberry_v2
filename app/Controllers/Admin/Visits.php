@@ -114,13 +114,18 @@ class Visits extends BaseController
 
         // One or many doctors / chemists in a single plan.
         $type     = $p['target_type'];
+        // The field app plans doctor calls only, in any city (intercity tours).
+        $fromField = str_contains('/' . trim($this->request->getUri()->getPath(), '/') . '/', '/field/');
+        if ($fromField && $type !== 'doctor') {
+            return redirect()->back()->withInput()->with('error', 'Only doctor visits can be planned.');
+        }
         $table    = $type === 'doctor' ? 'doctors' : 'chemists';
         $partyIds = array_values(array_unique(array_filter(array_map('intval', (array) ($p[$type === 'doctor' ? 'doctor_ids' : 'chemist_ids'] ?? [])))));
         if (! $partyIds) {
             return redirect()->back()->withInput()->with('error', 'Select at least one ' . $type . ' to visit.');
         }
         $partyQ = $db->table($table)->select('id')->whereIn('id', $partyIds)->where('status', 'active');
-        if (in_array($me['role'], ['field_user', 'manager'], true)) {
+        if (! $fromField && in_array($me['role'], ['field_user', 'manager'], true)) {
             $city = Hb::userCity((int) $me['id']);
             if ($city === '') {
                 return redirect()->back()->withInput()->with('error', 'Your account has no city, so a plan cannot be made. Ask Super Admin to set your city.');
@@ -129,7 +134,7 @@ class Visits extends BaseController
         }
         $valid = array_map('intval', array_column($partyQ->get()->getResultArray(), 'id'));
         if (count($valid) !== count($partyIds)) {
-            return redirect()->back()->withInput()->with('error', 'Only active ' . $type . 's in your city can be planned.');
+            return redirect()->back()->withInput()->with('error', 'Only active ' . $type . 's' . ($fromField ? '' : ' in your city') . ' can be planned.');
         }
 
         // A field user or manager planning their own day can call the same day.
@@ -427,6 +432,7 @@ class Visits extends BaseController
                 }
                 if ($action === 'exc-approve') {
                     $db->table('visits')->where('id', $id)->update(['exception_status' => 'approved', 'status' => 'checked_in', 'updated_at' => $now]);
+                    \App\Libraries\DayAttendance::refresh((int) $v['assigned_to'], $v['visit_date']);
                 } else {
                     $db->table('visits')->where('id', $id)->update(['exception_status' => 'rejected', 'updated_at' => $now]);
                 }
