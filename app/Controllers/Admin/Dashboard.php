@@ -19,6 +19,14 @@ class Dashboard extends BaseController
         $invQ   = fn () => $ids === null ? $db->table('invoices') : $db->table('invoices')->whereIn('field_user_id', $ids);
 
         $data = ['title' => 'Dashboard', 'role' => $user['role']];
+        $cities = [];
+        foreach (['doctors', 'chemists', 'users'] as $t) {
+            foreach ($db->table($t)->select('city')->distinct()->where('city IS NOT NULL', null, false)->where('city !=', '')->get()->getResultArray() as $r) {
+                $cities[strtolower(trim($r['city']))] ??= trim($r['city']);
+            }
+        }
+        natcasesort($cities);
+        $data['cities'] = array_values($cities);
 
         if ($user['role'] === 'sales_user') {
             $data['stats'] = [

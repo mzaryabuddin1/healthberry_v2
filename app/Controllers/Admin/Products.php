@@ -37,9 +37,8 @@ class Products extends BaseController
         $rules = [
             'name'       => 'required|max_length[150]',
             'sku'        => 'required|max_length[60]|is_unique[products.sku,id,' . ($id ?? 0) . ']',
-            'sale_price' => 'required|decimal|greater_than_equal_to[0]',
-            'mrp'        => 'permit_empty|decimal|greater_than_equal_to[0]',
-            'tp'         => 'permit_empty|decimal|greater_than_equal_to[0]',
+            'mrp'        => 'required|decimal|greater_than_equal_to[0]',
+            'tp'         => 'required|decimal|greater_than_equal_to[0]',
         ];
         if (! $this->validateData($post, $rules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
@@ -47,11 +46,11 @@ class Products extends BaseController
         $row = [
             'name' => trim($post['name']), 'sku' => trim($post['sku']), 'pack' => trim($post['pack'] ?? ''),
             'strength' => trim($post['strength'] ?? ''), 'unit' => trim($post['unit'] ?? ''),
-            'sale_price' => $post['sale_price'], 'is_active' => isset($post['is_active']) ? 1 : 0,
+            'is_active' => isset($post['is_active']) ? 1 : 0,
             'updated_at' => date('Y-m-d H:i:s'),
         ];
-        $row['mrp'] = ($post['mrp'] ?? '') === '' ? null : $post['mrp'];
-        $row['tp']  = ($post['tp'] ?? '') === '' ? null : $post['tp'];
+        $row['mrp'] = $post['mrp'];
+        $row['tp']  = $post['tp'];
 
         // Optional uploads; an existing picture / leaflet is kept when no new file is chosen.
         $imgMimes = ['image/jpeg', 'image/png', 'image/webp'];

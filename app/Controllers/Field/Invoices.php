@@ -91,7 +91,7 @@ class Invoices extends BaseController
             return redirect()->back()->withInput()->with('error', 'Discount must be a percent from 0 to 100.');
         }
         // Field users never set prices: the unit price is the product trade price (TP).
-        [$items, $total] = Hb::saveItems($id, (array) ($p['product_id'] ?? []), (array) ($p['qty'] ?? []), null, $discount);
+        [$items, $total] = Hb::saveItems($id, (array) ($p['product_id'] ?? []), (array) ($p['qty'] ?? []), null, $discount, (array) ($p['bonus'] ?? []));
         if ($submit && ! $items) {
             return redirect()->back()->with('error', 'Add a medicine that has a trade price (TP) before submitting.');
         }

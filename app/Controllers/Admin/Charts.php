@@ -26,48 +26,92 @@ class Charts extends BaseController
         $db         = db_connect();
         $this->ids  = Hb::scopeUserIds(current_user());
         $today      = date('Y-m-d');
-        $mStart     = date('Y-m-01');
 
-        // ---- Sales: last 6 months, top people, pipeline
+        // ---- Filters: date range and city. Empty means "all".
+        $g    = $this->request->getGet();
+        $okD  = static fn ($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && strtotime($v) !== false ? $v : null;
+        $from = $okD($g['from'] ?? null);
+        $to   = $okD($g['to'] ?? null);
+        if ($from && $to && $from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+        $city = trim((string) ($g['city'] ?? ''));
+        $e    = $db->escape($city);
+        $rng  = static function ($q, string $col) use ($from, $to) {
+            if ($from) {
+                $q->where($col . ' >=', $from . ' 00:00:00');
+            }
+            if ($to) {
+                $q->where($col . ' <=', $to . ' 23:59:59');
+            }
+            return $q;
+        };
+        // City of the doctor or chemist a visit / invoice / gift was for.
+        $party = static function ($q, string $a, bool $chemists = true) use ($city, $e) {
+            if ($city !== '') {
+                $q->where("($a.doctor_id IN (SELECT id FROM doctors WHERE city = $e)" . ($chemists ? " OR $a.chemist_id IN (SELECT id FROM chemists WHERE city = $e)" : '') . ')', null, false);
+            }
+            return $q;
+        };
+        $upTo = $to && $to < $today ? $to : $today;   // charts never run past today
+
+        // ---- Sales: monthly trend (last 6 months, or the chosen range up to 12), top people, pipeline
+        $mEnd = strtotime(date('Y-m-01', strtotime($upTo)));
+        $mBeg = $from ? max(strtotime(date('Y-m-01', strtotime($from))), strtotime('-11 months', $mEnd)) : strtotime('-5 months', $mEnd);
         $months = [];
-        for ($i = 5; $i >= 0; $i--) {
-            $months[date('Y-m', strtotime("first day of -$i month"))] = ['label' => date('M', strtotime("first day of -$i month")), 'approved' => 0.0, 'entered' => 0.0];
+        for ($t = $mBeg; $t <= $mEnd; $t = strtotime('+1 month', $t)) {
+            $months[date('Y-m', $t)] = ['label' => date($from ? 'M y' : 'M', $t), 'approved' => 0.0, 'entered' => 0.0];
         }
         $first = array_key_first($months) . '-01';
         $q = $db->table('invoices')->select("DATE_FORMAT(approved_at,'%Y-%m') AS m, SUM(total) AS amt")->where('status', 'approved')->where('approved_at >=', $first)->groupBy('m');
+        $rng($q, 'approved_at');
+        $party($q, 'invoices');
         foreach ($this->in($q, 'field_user_id')->get()->getResultArray() as $r) {
             if (isset($months[$r['m']])) {
                 $months[$r['m']]['approved'] = (float) $r['amt'];
             }
         }
         $q = $db->table('invoices')->select("DATE_FORMAT(created_at,'%Y-%m') AS m, SUM(total) AS amt")->whereNotIn('status', ['draft', 'rejected'])->where('created_at >=', $first)->groupBy('m');
+        $rng($q, 'created_at');
+        $party($q, 'invoices');
         foreach ($this->in($q, 'field_user_id')->get()->getResultArray() as $r) {
             if (isset($months[$r['m']])) {
                 $months[$r['m']]['entered'] = (float) $r['amt'];
             }
         }
-        $q   = $db->table('invoices i')->select('u.name, SUM(i.total) AS amt')->join('users u', 'u.id = i.field_user_id')->where('i.status', 'approved')->where('i.approved_at >=', $mStart)->groupBy('i.field_user_id')->orderBy('amt', 'DESC')->limit(8);
+        $q   = $db->table('invoices i')->select('u.name, SUM(i.total) AS amt')->join('users u', 'u.id = i.field_user_id')->where('i.status', 'approved')->groupBy('i.field_user_id')->orderBy('amt', 'DESC')->limit(8);
+        $rng($q, 'i.approved_at');
+        $party($q, 'i');
         $top = $this->in($q, 'i.field_user_id')->get()->getResultArray();
-        $q   = $db->table('invoices')->select('status, COUNT(*) AS c')->where('status !=', 'draft')->where('created_at >=', $mStart)->groupBy('status');
+        $q   = $db->table('invoices')->select('status, COUNT(*) AS c')->where('status !=', 'draft')->groupBy('status');
+        $rng($q, 'created_at');
+        $party($q, 'invoices');
         $pipe = $this->in($q, 'field_user_id')->get()->getResultArray();
 
-        // ---- Field activity: valid doctor calls per day (14 days), visit outcomes this month
+        // ---- Field activity: valid doctor calls per day (last 14 days, or the chosen range up to 31), visit outcomes
+        $dBeg = $from ? max($from, date('Y-m-d', strtotime("$upTo -30 days"))) : date('Y-m-d', strtotime("$upTo -13 days"));
         $days = [];
-        for ($i = 13; $i >= 0; $i--) {
-            $days[date('Y-m-d', strtotime("-$i day"))] = ['label' => date('d M', strtotime("-$i day")), 'calls' => 0, 'present' => 0];
+        for ($t = strtotime($dBeg); $t <= strtotime($upTo); $t = strtotime('+1 day', $t)) {
+            $days[date('Y-m-d', $t)] = ['label' => date('d M', $t), 'calls' => 0, 'present' => 0];
         }
         $d0 = array_key_first($days);
-        $q  = $db->table('visits')->select('visit_date, COUNT(DISTINCT assigned_to, doctor_id) AS c')->where('target_type', 'doctor')->whereIn('status', ['checked_in', 'completed'])->where('visit_date >=', $d0)->groupBy('visit_date');
+        $q  = $db->table('visits')->select('visit_date, COUNT(DISTINCT assigned_to, doctor_id) AS c')->where('target_type', 'doctor')->whereIn('status', ['checked_in', 'completed'])->where('visit_date >=', $d0)->where('visit_date <=', $upTo)->groupBy('visit_date');
+        $party($q, 'visits');
         foreach ($this->in($q, 'assigned_to')->get()->getResultArray() as $r) {
             if (isset($days[$r['visit_date']])) {
                 $days[$r['visit_date']]['calls'] = (int) $r['c'];
             }
         }
-        $q     = $db->table('visits')->select('status, COUNT(*) AS c')->where('visit_date >=', $mStart)->groupBy('status');
+        $q     = $db->table('visits')->select('status, COUNT(*) AS c')->groupBy('status');
+        $rng($q, 'visit_date');
+        $party($q, 'visits');
         $vstat = $this->in($q, 'assigned_to')->get()->getResultArray();
 
         // ---- Attendance: % of expected people present per working day; today by team
         $q      = $db->table('users')->select('id, team_id, created_at')->whereIn('role', ['field_user', 'manager'])->where('is_active', 1);
+        if ($city !== '') {
+            $q->where('city', $city);   // staff based in this city
+        }
         $people = $this->in($q, 'id')->get()->getResultArray();
         $pid    = array_map('intval', array_column($people, 'id'));
         $hol    = UserStats::holidays($d0, $today);
@@ -111,29 +155,44 @@ class Charts extends BaseController
 
         // ---- Network: doctors added per month, by status, top cities; gifts given
         $dm = [];
-        for ($i = 5; $i >= 0; $i--) {
-            $dm[date('Y-m', strtotime("first day of -$i month"))] = ['label' => date('M', strtotime("first day of -$i month")), 'c' => 0];
+        foreach ($months as $k => $mo) {
+            $dm[$k] = ['label' => $mo['label'], 'c' => 0];
         }
-        foreach ($db->table('doctors')->select("DATE_FORMAT(created_at,'%Y-%m') AS m, COUNT(*) AS c")->where('created_at >=', array_key_first($dm) . '-01')->where('merged_into', null)->groupBy('m')->get()->getResultArray() as $r) {
+        $dq = $db->table('doctors')->select("DATE_FORMAT(created_at,'%Y-%m') AS m, COUNT(*) AS c")->where('created_at >=', array_key_first($dm) . '-01')->where('merged_into', null)->groupBy('m');
+        $rng($dq, 'created_at');
+        if ($city !== '') {
+            $dq->where('city', $city);
+        }
+        foreach ($dq->get()->getResultArray() as $r) {
             if (isset($dm[$r['m']])) {
                 $dm[$r['m']]['c'] = (int) $r['c'];
             }
         }
         $dstat  = $db->table('doctors')->select('status, COUNT(*) AS c')->where('merged_into', null)->groupBy('status')->get()->getResultArray();
         $cities = $db->table('doctors')->select('city, COUNT(*) AS c')->where('status', 'active')->where('city IS NOT NULL', null, false)->where('city !=', '')->groupBy('city')->orderBy('c', 'DESC')->limit(8)->get()->getResultArray();
-        $gq     = $db->table('gift_stock_moves g')->select('i.name, SUM(g.qty) AS q')->join('gift_items i', 'i.id = g.gift_item_id')->where('g.type', 'given')->where('g.created_at >=', date('Y-m-d', strtotime('-90 days')))->groupBy('g.gift_item_id')->orderBy('q', 'DESC')->limit(8);
+        $gq     = $db->table('gift_stock_moves g')->select('i.name, SUM(g.qty) AS q')->join('gift_items i', 'i.id = g.gift_item_id')->where('g.type', 'given')->groupBy('g.gift_item_id')->orderBy('q', 'DESC')->limit(8);
+        $rng($gq, 'g.created_at');
+        $party($gq, 'g', false);
         $gifts  = $this->in($gq, 'g.field_user_id')->get()->getResultArray();
 
         // ---- Doctor specialities: approved sales over the same six months
         $spec = "COALESCE(NULLIF(d.specialty, ''), 'Not set')";
-        $sq   = $db->table('invoices i')->select("$spec AS spec, p.name AS product, SUM(ii.line_total * (1 - i.discount / 100)) AS amt", false)
+        $sq   = $db->table('invoices i')->select("$spec AS spec, p.name AS product, SUM(ii.line_total * (1 - i.discount / 100)) AS amt, SUM(ii.qty) AS q, SUM(ii.bonus) AS b", false)
             ->join('doctors d', 'd.id = i.doctor_id')->join('invoice_items ii', 'ii.invoice_id = i.id')->join('products p', 'p.id = ii.product_id')
-            ->where('i.status', 'approved')->where('i.approved_at >=', $first)->groupBy('spec, ii.product_id')->orderBy('amt', 'DESC');
-        $bySpec = $topProduct = [];
+            ->where('i.status', 'approved')->groupBy('spec, ii.product_id')->orderBy('amt', 'DESC');
+        $rng($sq, 'i.approved_at');
+        if ($city !== '') {
+            $sq->where('d.city', $city);
+        }
+        $bySpec = $topProduct = $qtySpec = $bonusSpec = [];
         foreach ($this->in($sq, 'i.field_user_id')->get()->getResultArray() as $r) {
             $bySpec[$r['spec']] = ($bySpec[$r['spec']] ?? 0) + (float) $r['amt'];
+            $qtySpec[$r['spec']]   = ($qtySpec[$r['spec']] ?? 0) + (int) $r['q'];
+            $bonusSpec[$r['spec']] = ($bonusSpec[$r['spec']] ?? 0) + (int) $r['b'];
             $topProduct[$r['spec']] ??= ['label' => $r['spec'] . ': ' . $r['product'], 'amt' => round((float) $r['amt'])];   // rows come biggest first
         }
+        arsort($qtySpec);
+        $qtySpec = array_slice($qtySpec, 0, 10, true);
         arsort($bySpec);
         $bySpec = array_slice($bySpec, 0, 10, true);
         usort($topProduct, static fn ($a, $b) => $b['amt'] <=> $a['amt']);
@@ -143,9 +202,10 @@ class Charts extends BaseController
             'speciality' => [
                 'sales'   => ['labels' => array_keys($bySpec), 'data' => array_map('round', array_values($bySpec))],
                 'product' => ['labels' => array_column($topProduct, 'label'), 'data' => array_column($topProduct, 'amt')],
+                'qty'     => ['labels' => array_keys($qtySpec), 'data' => array_values($qtySpec), 'bonus' => array_map(static fn ($k) => $bonusSpec[$k] ?? 0, array_keys($qtySpec))],
             ],
             'sales' => [
-                'months' => array_column($months, 'label'), 'approved' => array_map('round', array_column($months, 'approved')), 'target' => array_map(fn ($m) => Hb::monthTarget($m, $this->ids), array_keys($months)), 'entered' => array_map('round', array_column($months, 'entered')),
+                'months' => array_column($months, 'label'), 'approved' => array_map('round', array_column($months, 'approved')), 'target' => array_map(fn ($m) => $city !== '' ? 0 : Hb::monthTarget($m, $this->ids), array_keys($months)), 'entered' => array_map('round', array_column($months, 'entered')),
                 'top' => ['labels' => array_column($top, 'name'), 'data' => array_map('round', array_column($top, 'amt'))],
                 'pipeline' => ['labels' => self::pretty($pipe), 'data' => array_map('intval', array_column($pipe, 'c'))],
             ],

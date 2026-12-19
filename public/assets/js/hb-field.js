@@ -342,7 +342,7 @@
     function lineHtml(sel) {
       return '<div class="hbf-card line"><div class="hbf-field"><label>Medicine</label><select class="ln-p"><option value="">Select medicine</option>' +
         plan.products.map(function (p) { var tp = p.price == null ? '' : p.price; return '<option value="' + p.id + '" data-price="' + tp + '"' + (sel == p.id ? ' selected' : '') + '>' + esc(p.name) + (tp === '' ? ' - No TP' : ' - TP ' + money(tp)) + '</option>'; }).join('') +
-        '</select></div><div class="hbf-row" style="align-items:end;gap:10px"><div class="hbf-field" style="flex:1;margin:0"><label>Quantity</label><input class="ln-q" type="number" min="1" value="1" inputmode="numeric"></div>' +
+        '</select></div><div class="hbf-row" style="align-items:end;gap:10px"><div class="hbf-field" style="flex:1;margin:0"><label>Quantity</label><input class="ln-q" type="number" min="1" value="1" inputmode="numeric"></div><div class="hbf-field" style="flex:1;margin:0"><label>Bonus qty</label><input class="ln-b" type="number" min="0" value="0" inputmode="numeric"></div>' +
         '<button type="button" class="hbf-btn danger sm" data-rm>Remove</button></div></div>';
     }
     function partyOptions(k, q) {
@@ -393,7 +393,7 @@
       $('#saleForm').onsubmit = function (e) {
         e.preventDefault();
         var pid = +$('#pSel').value, items = [];
-        root.querySelectorAll('.line').forEach(function (l) { var p = +$('.ln-p', l).value, q = +$('.ln-q', l).value; if (p && q > 0) items.push({ product_id: p, qty: q }); });
+        root.querySelectorAll('.line').forEach(function (l) { var p = +$('.ln-p', l).value, q = +$('.ln-q', l).value; if (p && q > 0) items.push({ product_id: p, qty: q, bonus: Math.max(0, parseInt($('.ln-b', l).value, 10) || 0) }); });
         if (!pid) return alertBox('warning', 'Choose a ' + kind, 'Select who the sale is for.');
         if (!items.length) return alertBox('warning', 'Add a medicine', 'Select at least one medicine and quantity.');
         if (!grossTotal()) return alertBox('warning', 'No trade price', 'Set a TP on the medicine before saving this sale.');

@@ -12,12 +12,12 @@
     return isEmpty;
   }
 
-  fetch(root.getAttribute('data-url'), { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+  fetch(root.getAttribute('data-url') + location.search, { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
     .then(function (r) { return r.json(); })
     .then(function (d) {
       var s = d.sales, f = d.field, a = d.attendance, n = d.network;
 
-      C.bar('cSalesTarget', s.months, [{ name: 'Target', data: s.target, color: C.AMBER }, { name: 'Approved sales', data: s.approved, color: C.G }], { legend: true, yfmt: C.k, height: 280 });
+      C.bar('cSalesTarget', s.months, (s.target.some(Boolean) ? [{ name: 'Target', data: s.target, color: C.AMBER }] : []).concat([{ name: 'Approved sales', data: s.approved, color: C.G }]), { legend: true, yfmt: C.k, height: 280 });
       C.bar('cSalesMonth', s.months, [{ name: 'Approved', data: s.approved, color: C.G }, { name: 'Entered', data: s.entered, color: C.G2 }], { legend: true, yfmt: C.k });
       if (!empty('cSalesTop', !s.top.data.length)) C.bar('cSalesTop', s.top.labels, [{ name: 'Approved sales', data: s.top.data, color: C.G }], { horizontal: true, yfmt: C.k });
       if (!empty('cPipe', !s.pipeline.data.length)) C.donut('cPipe', s.pipeline.labels, s.pipeline.data);
@@ -31,6 +31,7 @@
       var sp = d.speciality;
       if (!empty('cSpecProduct', !sp.product.data.length)) C.bar('cSpecProduct', sp.product.labels, [{ name: 'Approved sales', data: sp.product.data, color: C.G }], { horizontal: true, yfmt: C.k, labelWidth: 260 });
       if (!empty('cSpecSales', !sp.sales.data.length)) C.bar('cSpecSales', sp.sales.labels, [{ name: 'Approved sales', data: sp.sales.data, color: C.BLUE }], { horizontal: true, yfmt: C.k, labelWidth: 160 });
+      if (!empty('cSpecQty', !sp.qty.data.length)) C.bar('cSpecQty', sp.qty.labels, [{ name: 'Quantity', data: sp.qty.data, color: C.G }, { name: 'Bonus', data: sp.qty.bonus, color: C.AMBER || '#f59e0b' }], { horizontal: true, stacked: true, legend: true, labelWidth: 160 });
 
       C.bar('cDocs', n.months, [{ name: 'Doctors', data: n.added, color: C.PURPLE }]);
       if (!empty('cCities', !n.cities.data.length)) C.bar('cCities', n.cities.labels, [{ name: 'Doctors', data: n.cities.data, color: C.PURPLE }], { horizontal: true });

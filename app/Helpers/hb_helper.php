@@ -58,6 +58,15 @@ if (! function_exists('has_role')) {
     }
 }
 
+if (! function_exists('qty_bonus')) {
+    /** "10 + 1" when a bonus was given, plain "10" otherwise. */
+    function qty_bonus($qty, $bonus = 0): string
+    {
+        $bonus = (int) $bonus;
+        return (int) $qty . ($bonus > 0 ? ' + ' . $bonus : '');
+    }
+}
+
 if (! function_exists('money')) {
     function money($v): string
     {

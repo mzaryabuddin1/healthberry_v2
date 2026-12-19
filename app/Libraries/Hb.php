@@ -186,7 +186,7 @@ class Hb
     /** Replace invoice items from posted arrays and recompute total. Returns [items, total].
      *  Without an explicit price, the unit price is the product trade price (TP).
      *  $discount is a percent taken off the TP total. Null keeps the discount already stored. */
-    public static function saveItems(int $invoiceId, array $productIds, array $qtys, ?array $prices = null, $discount = null): array
+    public static function saveItems(int $invoiceId, array $productIds, array $qtys, ?array $prices = null, $discount = null, array $bonuses = []): array
     {
         $db = self::db();
         $db->table('invoice_items')->where('invoice_id', $invoiceId)->delete();
@@ -208,11 +208,12 @@ class Hb
             } else {
                 $price = (float) $product['tp'];
             }
-            $line  = round($qty * $price, 2);
+            $line  = round($qty * $price, 2); // bonus units are free: only qty is priced
             $items[] = [
                 'invoice_id' => $invoiceId,
                 'product_id' => (int) $pid,
                 'qty'        => $qty,
+                'bonus'      => max(0, min(100000, (int) ($bonuses[$i] ?? 0))),
                 'unit_price' => $price,
                 'line_total' => $line,
             ];

@@ -10,6 +10,7 @@
           <option value="" data-price="0">Select medicine</option>
           <?php foreach ($products as $p): $tp = ($p['tp'] === null || $p['tp'] === '') ? null : $p['tp']; ?><option value="<?= $p['id'] ?>" data-price="<?= $tp ?? 0 ?>" <?= $p['id'] == $it['product_id'] ? 'selected' : '' ?>><?= esc($p['name']) ?> - <?= $tp === null ? 'No TP' : 'TP ' . money($tp) ?></option><?php endforeach; ?></select></div>
         <div class="hbf-row" style="align-items:end;gap:10px"><div class="hbf-field" style="flex:1;margin:0"><label>Quantity</label><input type="number" min="1" name="qty[]" value="<?= (int) $it['qty'] ?>" oninput="calc()"></div>
+          <div class="hbf-field" style="flex:1;margin:0"><label>Bonus qty</label><input type="number" min="0" name="bonus[]" value="<?= (int) ($it['bonus'] ?? 0) ?>" placeholder="0"></div>
           <button type="button" class="hbf-btn danger sm" onclick="rm(this)">Remove</button></div>
       </div>
     <?php endforeach; ?>

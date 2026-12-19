@@ -1,6 +1,22 @@
 <?= $this->extend('layouts/admin') ?>
 <?= $this->section('content') ?>
 
+<?php if ($role !== 'sales_user'):
+  $fFrom = (string) service('request')->getGet('from'); $fTo = (string) service('request')->getGet('to'); $fCity = trim((string) service('request')->getGet('city'));
+?>
+<form method="get" action="<?= site_url('admin') ?>" class="hb-card hb-filters" style="margin-bottom:16px;padding:14px 16px" id="dashFilter">
+  <div class="hb-field"><label>From</label><input class="hb-input" type="date" name="from" value="<?= esc($fFrom) ?>" onchange="this.form.submit()"></div>
+  <div class="hb-field"><label>To</label><input class="hb-input" type="date" name="to" value="<?= esc($fTo) ?>" onchange="this.form.submit()"></div>
+  <div class="hb-field"><label>City</label>
+    <select class="hb-select" name="city" onchange="this.form.submit()">
+      <option value="">All cities</option>
+      <?php foreach ($cities as $c): ?><option value="<?= esc($c) ?>" <?= strcasecmp($c, $fCity) === 0 ? 'selected' : '' ?>><?= esc($c) ?></option><?php endforeach; ?>
+    </select></div>
+  <?php if ($fFrom !== '' || $fTo !== '' || $fCity !== ''): ?><a class="hb-btn hb-btn-outline" href="<?= site_url('admin') ?>">Show all</a><?php endif; ?>
+  <div class="hb-sub" style="margin-left:auto;align-self:center">Applies to the reports below the cards: <b><?= $fFrom !== '' || $fTo !== '' ? esc(($fFrom ?: 'start') . ' to ' . ($fTo ?: 'today')) : 'all dates' ?></b> &middot; <b><?= $fCity !== '' ? esc($fCity) : 'all cities' ?></b></div>
+</form>
+<?php endif; ?>
+
 <?php if (isset($kpi)):
   $salesPct   = $kpi['target'] > 0 ? round($kpi['sales'] / $kpi['target'] * 100) : null;
   $presentPct = $kpi['strength'] ? round($kpi['present'] / $kpi['strength'] * 100) : 0;
@@ -38,7 +54,7 @@
   </div>
 </div>
 <div class="hb-card" style="margin-bottom:16px">
-  <h2 class="hb-cardtitle">Monthly sales vs target <small>(last 6 months, PKR)</small> <?= info_tip('Approved sales of each month beside the target for that month. A target that runs over several months is split by the number of days in each.') ?></h2>
+  <h2 class="hb-cardtitle">Monthly sales vs target <small>(per month, PKR)</small> <?= info_tip('Approved sales of each month beside the target for that month. A target that runs over several months is split by the number of days in each.') ?></h2>
   <div id="cSalesTarget" style="min-height:280px"></div>
 </div>
 <?php endif; ?>
@@ -99,15 +115,15 @@
     <h2 class="hb-sectitle"><span class="dot" style="background:#21aa5b"></span> Sales</h2>
     <div class="hb-pgrid three">
       <div class="hb-card"><h3 class="hb-ptitle">Sales by month <small>(PKR)</small> <?= info_tip('Approved sales per month, beside everything entered (all invoices except drafts and rejected).') ?></h3><div class="hb-chartbox"><div id="cSalesMonth"></div></div></div>
-      <div class="hb-card"><h3 class="hb-ptitle">Top sellers this month <?= info_tip('People with the highest approved sales since the 1st of this month (top 8).') ?></h3><div class="hb-chartbox"><div id="cSalesTop"></div></div><div class="hb-chartnote" data-empty="cSalesTop">No approved sales yet this month.</div></div>
-      <div class="hb-card"><h3 class="hb-ptitle">Invoice pipeline <small>(this month)</small> <?= info_tip('Invoices created this month grouped by the stage they are at now.') ?></h3><div class="hb-chartbox"><div id="cPipe"></div></div><div class="hb-chartnote" data-empty="cPipe">No invoices yet this month.</div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Top sellers <?= info_tip('People with the highest approved sales in the chosen dates (top 8).') ?></h3><div class="hb-chartbox"><div id="cSalesTop"></div></div><div class="hb-chartnote" data-empty="cSalesTop">No approved sales for this selection.</div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Invoice pipeline <?= info_tip('Invoices created in the chosen dates grouped by the stage they are at now.') ?></h3><div class="hb-chartbox"><div id="cPipe"></div></div><div class="hb-chartnote" data-empty="cPipe">No invoices for this selection.</div></div>
     </div>
   </section>
   <section>
     <h2 class="hb-sectitle"><span class="dot" style="background:#3b82f6"></span> Field activity</h2>
     <div class="hb-pgrid two-one">
-      <div class="hb-card"><h3 class="hb-ptitle">Valid doctor calls <small>(last 14 days)</small> <?= info_tip('Doctors visited per day. The same doctor visited twice by the same person on one day counts once.') ?></h3><div class="hb-chartbox"><div id="cCalls"></div></div></div>
-      <div class="hb-card"><h3 class="hb-ptitle">Visit outcomes <small>(this month)</small> <?= info_tip('This month\'s visits grouped by status: completed, planned, missed, cancelled and so on.') ?></h3><div class="hb-chartbox"><div id="cVisits"></div></div><div class="hb-chartnote" data-empty="cVisits">No visits this month.</div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Valid doctor calls <small>(per day)</small> <?= info_tip('Doctors visited per day. The same doctor visited twice by the same person on one day counts once.') ?></h3><div class="hb-chartbox"><div id="cCalls"></div></div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Visit outcomes <?= info_tip('Visits in the chosen dates grouped by status: completed, planned, missed, cancelled and so on.') ?></h3><div class="hb-chartbox"><div id="cVisits"></div></div><div class="hb-chartnote" data-empty="cVisits">No visits for this selection.</div></div>
     </div>
   </section>
   <section>
@@ -118,18 +134,19 @@
     </div>
   </section>
   <section>
-    <h2 class="hb-sectitle"><span class="dot" style="background:#0d9488"></span> Doctor specialities <small class="hb-sub">(approved sales, last 6 months)</small></h2>
-    <div class="hb-pgrid">
+    <h2 class="hb-sectitle"><span class="dot" style="background:#0d9488"></span> Doctor specialities <small class="hb-sub">(approved sales)</small></h2>
+    <div class="hb-pgrid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
       <div class="hb-card"><h3 class="hb-ptitle">Top product by speciality <small>(PKR)</small> <?= info_tip('For each doctor speciality, the product with the highest approved sales. Only sales made to doctors are counted.') ?></h3><div class="hb-chartbox"><div id="cSpecProduct"></div></div><div class="hb-chartnote" data-empty="cSpecProduct">No approved sales to doctors yet.</div></div>
       <div class="hb-card"><h3 class="hb-ptitle">Top sales by speciality <small>(PKR)</small> <?= info_tip('Approved sales to doctors, added up by the doctor\'s speciality.') ?></h3><div class="hb-chartbox"><div id="cSpecSales"></div></div><div class="hb-chartnote" data-empty="cSpecSales">No approved sales to doctors yet.</div></div>
+      <div class="hb-card" style="grid-column:1/-1"><h3 class="hb-ptitle">Quantity by speciality <small>(units)</small> <?= info_tip('Units sold to doctors of each speciality. Bonus units are shown separately and are not priced.') ?></h3><div class="hb-chartbox"><div id="cSpecQty"></div></div><div class="hb-chartnote" data-empty="cSpecQty">No approved sales to doctors yet.</div></div>
     </div>
   </section>
   <section>
     <h2 class="hb-sectitle"><span class="dot" style="background:#8b5cf6"></span> Doctors &amp; gifts</h2>
     <div class="hb-pgrid three">
-      <div class="hb-card"><h3 class="hb-ptitle">Doctors added <small>(per month)</small> <?= info_tip('New doctor records created in each of the last six months.') ?></h3><div class="hb-chartbox"><div id="cDocs"></div></div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Doctors added <small>(per month)</small> <?= info_tip('New doctor records created in each month (the last six months, or the months of the chosen dates).') ?></h3><div class="hb-chartbox"><div id="cDocs"></div></div></div>
       <div class="hb-card"><h3 class="hb-ptitle">Doctors by city <small>(active)</small> <?= info_tip('The cities with the most active doctors (top 8).') ?></h3><div class="hb-chartbox"><div id="cCities"></div></div><div class="hb-chartnote" data-empty="cCities">Cities appear once doctors are added with a city.</div></div>
-      <div class="hb-card"><h3 class="hb-ptitle">Gifts given <small>(last 90 days)</small> <?= info_tip('Gift items handed to doctors or chemists in the last 90 days.') ?></h3><div class="hb-chartbox"><div id="cGifts"></div></div><div class="hb-chartnote" data-empty="cGifts">No gifts handed over yet.</div></div>
+      <div class="hb-card"><h3 class="hb-ptitle">Gifts given <?= info_tip('Gift items handed to doctors in the chosen dates and city.') ?></h3><div class="hb-chartbox"><div id="cGifts"></div></div><div class="hb-chartnote" data-empty="cGifts">No gifts handed over yet.</div></div>
     </div>
   </section>
 </div>

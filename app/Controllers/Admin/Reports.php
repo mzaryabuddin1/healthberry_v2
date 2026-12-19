@@ -154,11 +154,15 @@ class Reports extends BaseController
 
     private function r_products($db, $from, $to, $scope, $g): array
     {
-        $q = $db->table('invoice_items ii')->select('p.name, p.sku, SUM(ii.qty) AS qty, SUM(ii.line_total) AS amt')
+        $q = $db->table('invoice_items ii')->select('p.name, p.sku, SUM(ii.qty) AS qty, SUM(ii.bonus) AS bonus, SUM(ii.line_total) AS amt')
             ->join('invoices i', 'i.id = ii.invoice_id')->join('products p', 'p.id = ii.product_id')
             ->where('i.status', 'approved')->where('DATE(i.approved_at) >=', $from)->where('DATE(i.approved_at) <=', $to);
         if ($scope !== null) $q->whereIn('i.field_user_id', $scope);
-        return [['Product', 'SKU', 'Qty (approved)', 'Approved sales'], $q->groupBy('p.id')->orderBy('amt', 'DESC')->get()->getResultArray()];
+        $rows = [];
+        foreach ($q->groupBy('p.id')->orderBy('amt', 'DESC')->get()->getResultArray() as $r) {
+            $rows[] = ['name' => $r['name'], 'sku' => $r['sku'], 'qty' => qty_bonus($r['qty'], $r['bonus']), 'amt' => $r['amt']];
+        }
+        return [['Product', 'SKU', 'Qty + bonus (approved)', 'Approved sales'], $rows];
     }
 
     private function r_targets($db, $from, $to, $scope, $g): array

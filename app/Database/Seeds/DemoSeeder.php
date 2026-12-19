@@ -36,9 +36,9 @@ class DemoSeeder extends Seeder
         $this->db->table('users')->insert($u('Sana Sales', 'sales', 'sales_user', null, '0300-3333333'));
 
         $this->db->table('products')->insertBatch([
-            ['name' => 'Berrycef 500', 'sku' => 'HB-001', 'pack' => '10 caps', 'strength' => '500mg', 'unit' => 'Box', 'sale_price' => 450, 'is_active' => 1, 'created_at' => $now, 'updated_at' => $now],
-            ['name' => 'Healvit-D', 'sku' => 'HB-002', 'pack' => '30 tabs', 'strength' => '1000IU', 'unit' => 'Bottle', 'sale_price' => 780, 'is_active' => 1, 'created_at' => $now, 'updated_at' => $now],
-            ['name' => 'Gastro-B Syrup', 'sku' => 'HB-003', 'pack' => '120ml', 'strength' => '-', 'unit' => 'Bottle', 'sale_price' => 320, 'is_active' => 1, 'created_at' => $now, 'updated_at' => $now],
+            ['name' => 'Berrycef 500', 'sku' => 'HB-001', 'pack' => '10 caps', 'strength' => '500mg', 'unit' => 'Box', 'tp' => 450, 'is_active' => 1, 'created_at' => $now, 'updated_at' => $now],
+            ['name' => 'Healvit-D', 'sku' => 'HB-002', 'pack' => '30 tabs', 'strength' => '1000IU', 'unit' => 'Bottle', 'tp' => 780, 'is_active' => 1, 'created_at' => $now, 'updated_at' => $now],
+            ['name' => 'Gastro-B Syrup', 'sku' => 'HB-003', 'pack' => '120ml', 'strength' => '-', 'unit' => 'Bottle', 'tp' => 320, 'is_active' => 1, 'created_at' => $now, 'updated_at' => $now],
         ]);
 
         $this->db->table('gift_items')->insertBatch([

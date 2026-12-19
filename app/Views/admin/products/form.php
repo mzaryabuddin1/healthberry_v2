@@ -10,9 +10,8 @@
     <div class="hb-field"><label>Pack</label><input class="hb-input" name="pack" value="<?= esc($v('pack')) ?>"></div>
     <div class="hb-field"><label>Strength</label><input class="hb-input" name="strength" value="<?= esc($v('strength')) ?>"></div>
     <div class="hb-field"><label>Unit</label><input class="hb-input" name="unit" value="<?= esc($v('unit')) ?>"></div>
-    <div class="hb-field"><label>Sale price (PKR) <span class="req">*</span></label><input class="hb-input" name="sale_price" inputmode="decimal" value="<?= esc($v('sale_price')) ?>" required></div>
-    <div class="hb-field"><label>MRP (PKR)</label><input class="hb-input" name="mrp" inputmode="decimal" value="<?= esc($v("mrp")) ?>"></div>
-    <div class="hb-field"><label>TP – trade price (PKR)</label><input class="hb-input" name="tp" inputmode="decimal" value="<?= esc($v("tp")) ?>"></div>
+    <div class="hb-field"><label>MRP (PKR) <span class="req">*</span></label><input class="hb-input" name="mrp" inputmode="decimal" value="<?= esc($v("mrp")) ?>" required></div>
+    <div class="hb-field"><label>TP – trade price (PKR) <span class="req">*</span></label><input class="hb-input" name="tp" inputmode="decimal" value="<?= esc($v("tp")) ?>" required></div>
     <div class="hb-field"><label>Product picture</label><input class="hb-input" type="file" name="image" accept="image/jpeg,image/png,image/webp" data-preview="#imgPrev">
       <?php if (!empty($p["image"])): ?><img id="imgPrev" class="hb-thumb" style="margin:8px 0 0;width:72px;height:72px" src="<?= base_url($p["image"]) ?>" alt=""><?php else: ?><img id="imgPrev" class="hb-thumb" style="display:none;margin:8px 0 0;width:72px;height:72px" alt=""><?php endif; ?>
       <div class="hb-filehint">JPG, PNG or WebP, up to 4 MB.<?= !empty($p["image"]) ? " Choose a new file to replace the current one." : "" ?></div></div>

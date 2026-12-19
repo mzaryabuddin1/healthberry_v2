@@ -255,10 +255,11 @@ class Sync extends BaseController
             return $this->reply(false, 'rejected', 'That ' . ($doctor ? 'doctor' : 'chemist') . ' is not active any more.');
         }
         $items = json_decode((string) ($p['items'] ?? '[]'), true);
-        $ids = $qtys = [];
+        $ids = $qtys = $bonuses = [];
         foreach ((array) $items as $it) {
             $ids[]  = (int) ($it['product_id'] ?? 0);
             $qtys[] = max(0, min(100000, (int) ($it['qty'] ?? 0)));
+            $bonuses[] = max(0, min(100000, (int) ($it['bonus'] ?? 0)));
         }
         if (! array_filter($ids)) {
             return $this->reply(false, 'rejected', 'Add at least one medicine to the sale.');
@@ -277,7 +278,7 @@ class Sync extends BaseController
             'remarks' => null, 'created_at' => date('Y-m-d H:i:s', $ts), 'updated_at' => $now,
         ]);
         $id = (int) $db->insertID();
-        [$saved, $total] = Hb::saveItems($id, $ids, $qtys, null, $discount);
+        [$saved, $total] = Hb::saveItems($id, $ids, $qtys, null, $discount, $bonuses);
         if (! $saved) {
             $db->transRollback();
             return $this->reply(false, 'rejected', 'None of these medicines have a trade price (TP). Set TP on the product first.');

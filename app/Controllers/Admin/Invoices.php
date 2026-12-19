@@ -97,10 +97,10 @@ class Invoices extends BaseController
             return redirect()->back()->with('error', 'Please write a short note explaining the change. It is saved in the history.');
         }
         $old = ['items' => Hb::invoiceItems($id), 'total' => $inv['total']];
-        [$items, $total] = Hb::saveItems($id, (array) ($p['product_id'] ?? []), (array) ($p['qty'] ?? []), (array) ($p['price'] ?? []));
+        [$items, $total] = Hb::saveItems($id, (array) ($p['product_id'] ?? []), (array) ($p['qty'] ?? []), (array) ($p['price'] ?? []), null, (array) ($p['bonus'] ?? []));
         if (! $items) {
             // Restore on empty edit
-            Hb::saveItems($id, array_column($old['items'], 'product_id'), array_column($old['items'], 'qty'), array_column($old['items'], 'unit_price'));
+            Hb::saveItems($id, array_column($old['items'], 'product_id'), array_column($old['items'], 'qty'), array_column($old['items'], 'unit_price'), null, array_column($old['items'], 'bonus'));
             return redirect()->back()->with('error', 'An invoice needs at least one item.');
         }
         Hb::logInvoice($id, 'items_edited', $old, ['items' => Hb::invoiceItems($id), 'total' => $total], trim((string) ($p['reason'] ?? '')) ?: null);

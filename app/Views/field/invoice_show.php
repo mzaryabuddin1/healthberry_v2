@@ -6,7 +6,7 @@
   <?php if (in_array($inv['status'], ['returned', 'rejected'], true) && $inv['remarks']): ?><div class="hbf-flash error" style="margin-top:10px">Reason: <?= esc($inv['remarks']) ?></div><?php endif; ?>
   <div style="margin-top:8px">
     <?php foreach ($items as $it): ?>
-      <div class="hbf-kv"><span><?= esc($it['product_name']) ?> × <?= $it['qty'] ?></span><b><?= money($it['line_total']) ?></b></div>
+      <div class="hbf-kv"><span><?= esc($it['product_name']) ?> × <?= qty_bonus($it['qty'], $it['bonus'] ?? 0) ?></span><b><?= money($it['line_total']) ?></b></div>
     <?php endforeach; ?>
     <?php if ((float) ($inv['discount'] ?? 0) > 0): ?><div class="hbf-kv"><span>Discount</span><b><?= esc(rtrim(rtrim(number_format((float) $inv['discount'], 2, '.', ''), '0'), '.')) ?>%</b></div><?php endif; ?>
     <div class="hbf-kv" style="font-size:16px"><span>Total</span><b><?= money($inv['total']) ?></b></div>
