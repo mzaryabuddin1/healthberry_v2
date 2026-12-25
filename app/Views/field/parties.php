@@ -4,25 +4,62 @@
   <a class="<?= $type === 'doctors' ? 'on' : '' ?>" href="<?= site_url('field/doctors') ?>">Doctors</a>
   <a class="<?= $type === 'chemists' ? 'on' : '' ?>" href="<?= site_url('field/chemists') ?>">Chemists</a>
 </div>
-<p class="hbf-muted" style="margin-top:-6px"><?php if ($me['role'] === 'manager'): ?>Requests from your team are listed here, including other cities. <?php endif; ?><?= $city !== '' ? 'Your city is ' . esc($city) . '. Plan a day, or call a doctor today.' : 'Your account has no city, so this list only shows records you requested.' ?></p>
+<p class="hbf-muted" style="margin-top:-6px"><?php if ($me['role'] === 'manager'): ?>Requests from your team are listed here, including other cities. <?php endif; ?><?php if ($city === ''): ?>Your account has no city, so this list only shows records you requested.<?php elseif ($type === 'doctors'): ?>Your city is <?= esc($city) ?>. Nearest first. Plan a visit, or call a doctor today.<?php else: ?>Your city is <?= esc($city) ?>. Nearest first.<?php endif; ?></p>
+<p class="hbf-muted" id="nearNote" style="margin-top:-6px">Allow location to sort by distance.</p>
 <?php if ($type === 'doctors'): ?><a class="hbf-btn alt" style="margin-bottom:12px" href="<?= site_url('field/plan') ?>"><?= icon('calendar', 18) ?> Plan my visits</a><?php endif; ?>
 <div id="hbfRoot" data-type="<?= esc($type) ?>"></div>
+<div id="nearList">
 <?php foreach ($rows as $r): ?>
-  <div class="hbf-card">
+  <div class="hbf-card" data-lat="<?= esc($r['lat'] ?? '', 'attr') ?>" data-lng="<?= esc($r['lng'] ?? '', 'attr') ?>">
     <div class="hbf-row"><h3><?= esc($r[$c['name']]) ?></h3><?= status_badge($r['status']) ?></div>
     <div class="hbf-muted"><?= esc($r['specialty'] ?? $r['owner_name'] ?? '') ?> · <?= esc($r['area']) ?><?= ! empty($r['city']) ? ' · ' . esc($r['city']) : '' ?></div>
+    <div class="hbf-muted near-dist"><?= ($r['lat'] !== null && $r['lat'] !== '' && $r['lng'] !== null && $r['lng'] !== '') ? 'Distance: waiting for location' : 'Location not set' ?></div>
     <?php $t = []; foreach ([['morning_from', 'morning_to'], ['evening_from', 'evening_to'], ['open_from', 'open_to']] as [$a, $b]) { if (! empty($r[$a])) { $t[] = substr($r[$a], 0, 5) . '-' . substr((string) $r[$b], 0, 5); } } ?>
     <?php if ($t): ?><div class="hbf-muted"><?= esc(($r['clinic_days'] ?? $r['open_days'] ?? '') . ' · ' . implode(' / ', $t)) ?></div><?php endif; ?>
     <?php if (isset($r['patients_per_day'])): ?><div class="hbf-muted"><?= (int) $r['patients_per_day'] ?> patients/day</div><?php endif; ?>
     <?php if ($r['return_reason'] && in_array($r['status'], ['returned', 'rejected'], true)): ?>
       <div class="hbf-flash error" style="margin:8px 0 0">Reason: <?= esc($r['return_reason']) ?></div><?php endif; ?>
     <?php if ($type === 'doctors' && $r['status'] === 'active' && $city !== '' && strcasecmp((string) $r['city'], $city) === 0): ?>
-      <form method="post" action="<?= site_url('field/doctors/' . $r['id'] . '/call') ?>" style="margin-top:10px"><?= csrf_field() ?>
-        <button class="hbf-btn sm" type="submit"><?= icon('phone', 16) ?> Call today</button>
-      </form>
+      <div class="hbf-actions" style="margin-top:10px">
+        <a class="hbf-btn alt sm" href="<?= site_url('field/plan?doctor=' . $r['id']) ?>"><?= icon('calendar', 16) ?> Plan visit</a>
+        <form method="post" action="<?= site_url('field/doctors/' . $r['id'] . '/call') ?>"><?= csrf_field() ?>
+          <button class="hbf-btn sm" type="submit"><?= icon('phone', 16) ?> Call today</button>
+        </form>
+      </div>
     <?php endif; ?>
   </div>
 <?php endforeach; ?>
+</div>
 <?php if (! $rows): ?><div class="hbf-card hbf-muted" style="text-align:center">Nothing here yet.</div><?php endif; ?>
 <a class="hbf-fab" href="<?= site_url("field/$type/new") ?>" aria-label="Request new"><?= icon('plus', 26) ?></a>
+<?= $this->endSection() ?>
+<?= $this->section('scripts') ?>
+<script>
+(function () {
+  var list = document.getElementById('nearList'), note = document.getElementById('nearNote');
+  if (!list || !navigator.geolocation) { if (note) note.textContent = 'Location is off, so the list is not sorted by distance.'; return; }
+  function dist(a, b, c, d) {
+    var r = 6371000, p = Math.PI / 180, x = (c - a) * p, y = (d - b) * p;
+    var h = Math.sin(x / 2) * Math.sin(x / 2) + Math.cos(a * p) * Math.cos(c * p) * Math.sin(y / 2) * Math.sin(y / 2);
+    return 2 * r * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+  function label(m) { return m >= 1000 ? (m / 1000).toFixed(1) + ' km away' : Math.round(m) + ' m away'; }
+  navigator.geolocation.getCurrentPosition(function (pos) {
+    var cards = Array.prototype.slice.call(list.querySelectorAll('.hbf-card'));
+    cards.forEach(function (card) {
+      var lat = parseFloat(card.getAttribute('data-lat')), lng = parseFloat(card.getAttribute('data-lng'));
+      var el = card.querySelector('.near-dist');
+      if (!isFinite(lat) || !isFinite(lng)) { card.dataset.m = '1e12'; if (el) el.textContent = 'Location not set'; return; }
+      var m = dist(pos.coords.latitude, pos.coords.longitude, lat, lng);
+      card.dataset.m = String(m);
+      if (el) el.textContent = label(m);
+    });
+    cards.sort(function (a, b) { return parseFloat(a.dataset.m) - parseFloat(b.dataset.m); });
+    cards.forEach(function (card) { list.appendChild(card); });
+    if (note) note.textContent = 'Nearest first, from your current location.';
+  }, function () {
+    if (note) note.textContent = 'Location was not allowed, so the list is not sorted by distance.';
+  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 });
+})();
+</script>
 <?= $this->endSection() ?>

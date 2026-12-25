@@ -125,7 +125,8 @@ class Visits extends BaseController
             return redirect()->back()->withInput()->with('error', 'Select at least one ' . $type . ' to visit.');
         }
         $partyQ = $db->table($table)->select('id')->whereIn('id', $partyIds)->where('status', 'active');
-        if (! $fromField && in_array($me['role'], ['field_user', 'manager'], true)) {
+        $cityLocked = in_array($me['role'], ['field_user', 'manager'], true) && (! $fromField || $me['role'] === 'field_user');
+        if ($cityLocked) {
             $city = Hb::userCity((int) $me['id']);
             if ($city === '') {
                 return redirect()->back()->withInput()->with('error', 'Your account has no city, so a plan cannot be made. Ask Super Admin to set your city.');
@@ -134,7 +135,7 @@ class Visits extends BaseController
         }
         $valid = array_map('intval', array_column($partyQ->get()->getResultArray(), 'id'));
         if (count($valid) !== count($partyIds)) {
-            return redirect()->back()->withInput()->with('error', 'Only active ' . $type . 's' . ($fromField ? '' : ' in your city') . ' can be planned.');
+            return redirect()->back()->withInput()->with('error', 'Only active ' . $type . 's' . ($cityLocked ? ' in your city' : '') . ' can be planned.');
         }
 
         // A field user or manager planning their own day can call the same day.

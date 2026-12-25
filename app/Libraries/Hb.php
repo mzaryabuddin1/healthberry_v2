@@ -53,7 +53,7 @@ class Hb
 
     public static function cityDoctors(string $city): array
     {
-        return $city === '' ? [] : self::db()->table('doctors')->select('id, name, area, clinic_name')->where('status', 'active')->where('city', $city)->orderBy('name')->get()->getResultArray();
+        return $city === '' ? [] : self::db()->table('doctors')->select('id, name, area, clinic_name, lat, lng')->where('status', 'active')->where('city', $city)->orderBy('name')->get()->getResultArray();
     }
 
     /** Valid calls for the day: unique doctors with a valid (checked-in/completed) visit. Chemist and repeat calls are ignored. */
