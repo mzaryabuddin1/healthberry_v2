@@ -16,17 +16,24 @@
     <h1 style="font-size:20px;font-weight:700;margin:0 0 4px">Take your sign-in photo</h1>
     <p class="hb-sub" style="margin:0 0 14px">Hello <?= esc($name) ?>. A photo is required every time you sign in.</p>
 
+    <?php if (session()->getFlashdata('error')): ?>
+      <div class="hb-flash hb-flash-error" style="text-align:left"><?= esc(session()->getFlashdata('error')) ?></div>
+    <?php endif; ?>
     <div class="hb-flash hb-flash-error" id="camError" style="display:none;text-align:left"></div>
     <video id="cam" playsinline muted autoplay style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px;background:#222;transform:scaleX(-1)"></video>
 
-    <input type="hidden" id="csrf" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>">
-    <button class="hb-btn hb-btn-primary hb-btn-block" id="shot" type="button" style="margin-top:14px" disabled>Capture &amp; sign in</button>
+    <form method="post" action="<?= site_url('sign-in-photo') ?>" id="photoForm">
+      <?= csrf_field() ?>
+      <input type="hidden" name="photo_data" id="photoData">
+      <button class="hb-btn hb-btn-primary hb-btn-block" id="shot" type="button" style="margin-top:14px" disabled>Capture &amp; sign in</button>
+    </form>
     <a class="hb-btn hb-btn-outline hb-btn-block" href="<?= site_url('logout') ?>" style="margin-top:8px">Cancel</a>
   </div>
 </div>
 <script>
 (function () {
-  var video = document.getElementById('cam'), btn = document.getElementById('shot'), box = document.getElementById('camError'), csrf = document.getElementById('csrf');
+  var video = document.getElementById('cam'), btn = document.getElementById('shot'), box = document.getElementById('camError');
+  var form = document.getElementById('photoForm'), photoData = document.getElementById('photoData');
   var stream = null;
   function fail(msg) { box.textContent = msg; box.style.display = 'block'; }
   function start() {
@@ -45,24 +52,15 @@
     c.width = Math.round(video.videoWidth * s); c.height = Math.round(video.videoHeight * s);
     c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
     c.toBlob(function (blob) {
-      var fd = new FormData();
-      fd.append(csrf.name, csrf.value);
-      fd.append('photo', blob, 'signin.jpg');
-      fetch('<?= site_url('sign-in-photo') ?>', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-CSRF-TOKEN': csrf.value } })
-        .then(function (r) { return r.text().then(function (t) { return { status: r.status, text: t }; }); })
-        .then(function (res) {
-          var j = null;
-          try { j = JSON.parse(res.text); } catch (e) {}
-          if (!j) {
-            fail(res.status === 403 ? 'Sign-in check failed. Reload the page and try again.' : 'The photo could not be sent. Reload the page and try again.');
-            btn.disabled = false;
-            return;
-          }
-          if (j.redirect) { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); location.href = j.redirect; return; }
-          if (j.csrf) csrf.value = j.csrf;
-          fail(j.message || 'The photo could not be saved. Please try again.'); btn.disabled = false;
-        })
-        .catch(function () { fail('Could not send the photo. Check your connection and try again.'); btn.disabled = false; });
+      if (!blob) { fail('The photo could not be captured. Please try again.'); btn.disabled = false; return; }
+      var reader = new FileReader();
+      reader.onload = function () {
+        photoData.value = reader.result;
+        if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+        form.submit();
+      };
+      reader.onerror = function () { fail('The photo could not be captured. Please try again.'); btn.disabled = false; };
+      reader.readAsDataURL(blob);
     }, 'image/jpeg', 0.8);
   });
   start();

@@ -54,25 +54,16 @@ class Auth extends BaseController
     {
         $user = $this->pendingUser();
         if (! $user) {
-            session()->setFlashdata('error', 'The sign-in timed out. Please sign in again.');
-
-            return $this->response->setJSON(['redirect' => site_url('login')]);
+            return redirect()->to('/login')->with('error', 'The sign-in timed out. Please sign in again.');
         }
-        $file = $this->request->getFile('photo');
-        if (! $file) {
-            return $this->response->setJSON(['message' => 'The photo did not reach the server. Please try again.', 'csrf' => csrf_hash()]);
-        }
-        if (! $file->isValid()) {
-            return $this->response->setJSON(['message' => 'The photo upload failed. Please try again.', 'csrf' => csrf_hash()]);
-        }
-        $photo = Hb::saveImage($file, 'logins');
+        $photo = $this->savePostedPhoto();
         if (! $photo) {
             $folder = FCPATH . 'uploads/logins';
             $reason = ! is_dir($folder) || ! is_writable($folder)
                 ? 'The photo folder is not writable on the server.'
                 : 'The photo could not be saved. Please try again.';
 
-            return $this->response->setJSON(['message' => $reason, 'csrf' => csrf_hash()]);
+            return redirect()->to('/sign-in-photo')->with('error', $reason);
         }
         try {
             db_connect()->table('login_photos')->insert([
@@ -82,14 +73,42 @@ class Auth extends BaseController
         } catch (\Throwable $e) {
             log_message('error', 'Login photo record failed: ' . $e->getMessage());
 
-            return $this->response->setJSON(['message' => 'The photo was taken but sign-in could not be finished. Ask admin to run the database update.', 'csrf' => csrf_hash()]);
+            return redirect()->to('/sign-in-photo')->with('error', 'The photo was taken but sign-in could not be finished. Ask admin to run the database update.');
         }
         $this->signIn($user);
 
-        return $this->response->setJSON(['redirect' => site_url(ltrim(home_for_role($user['role']), '/'))]);
+        return redirect()->to(home_for_role($user['role']));
     }
 
-    /** The user whose password was accepted in the last five minutes and who still owes a photo. */
+    /** Accept the camera photo as a normal form field, so sign-in does not depend on a file upload. */
+    private function savePostedPhoto(): ?string
+    {
+        $raw = (string) $this->request->getPost('photo_data');
+        if (! str_starts_with($raw, 'data:image/jpeg;base64,')) {
+            $file = $this->request->getFile('photo');
+
+            return $file ? Hb::saveImage($file, 'logins') : null;
+        }
+        $bin = base64_decode(substr($raw, strlen('data:image/jpeg;base64,')), true);
+        if ($bin === false || strlen($bin) < 100 || strlen($bin) > 2_000_000 || ! str_starts_with($bin, "\xFF\xD8\xFF")) {
+            return null;
+        }
+        $dir = FCPATH . 'uploads/logins';
+        if (! is_dir($dir) && ! @mkdir($dir, 0775, true) && ! is_dir($dir)) {
+            return null;
+        }
+        if (! is_writable($dir)) {
+            return null;
+        }
+        $name = time() . '_' . bin2hex(random_bytes(8)) . '.jpg';
+        if (file_put_contents($dir . '/' . $name, $bin) === false) {
+            return null;
+        }
+
+        return 'uploads/logins/' . $name;
+    }
+
+    /** The user whose password was accepted recently and who still owes a photo. */
     private function pendingUser(): ?array
     {
         $p = session()->get('pending_login');
