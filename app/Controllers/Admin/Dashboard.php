@@ -56,7 +56,11 @@ class Dashboard extends BaseController
 
         $data['kpi'] = $this->kpi($ids);
 
-        $pendingDocs = $db->table('doctors')->where('status', $user['role'] === 'super_admin' ? 'super_admin_review' : 'manager_review')->countAllResults();
+        $pendingDocsQ = $db->table('doctors')->where('status', $user['role'] === 'super_admin' ? 'super_admin_review' : 'manager_review');
+        if ($user['role'] === 'manager') {
+            $pendingDocsQ->whereIn('requested_by', array_values(array_diff($ids ?? [], [$user['id']])) ?: [0]);
+        }
+        $pendingDocs = $pendingDocsQ->countAllResults();
         $pendingInv  = $invQ()->whereIn('status', ['submitted', 'verified'])->countAllResults();
         // A manager decides their team's requests, not their own.
         $scopeLeave = static function () use ($db, $ids, $user) {

@@ -41,7 +41,19 @@ class Parties extends BaseController
         }
         $me   = current_user();
         $city = $me['role'] === 'super_admin' ? '' : Hb::userCity((int) $me['id']);
-        if ($me['role'] !== 'super_admin') {
+        if ($me['role'] === 'manager') {
+            // City list for planning, plus every request from this manager's own team.
+            // A field user in another city still reports to this manager.
+            $team = Hb::scopeUserIds($me) ?: [(int) $me['id']];
+            $q->groupStart();
+            if ($city !== '') {
+                $q->where('t.city', $city);
+            } else {
+                $q->where('t.id', 0);
+            }
+            $q->orWhereIn('t.requested_by', $team);
+            $q->groupEnd();
+        } elseif ($me['role'] !== 'super_admin') {
             if ($city === '') {
                 $q->where('t.id', 0);
             } else {
@@ -135,6 +147,13 @@ class Parties extends BaseController
         $row = $db->table($c['table'])->where('id', $id)->get()->getRowArray();
         if (! $row) {
             return redirect()->back()->with('error', 'Record not found.');
+        }
+
+        if ($me['role'] === 'manager') {
+            $requester = $db->table('users')->select('manager_id')->where('id', (int) $row['requested_by'])->get()->getRowArray();
+            if (! $requester || (int) $requester['manager_id'] !== (int) $me['id']) {
+                return redirect()->back()->with('error', 'This request is not from your team.');
+            }
         }
 
         $reason = trim((string) $this->request->getPost('reason'));

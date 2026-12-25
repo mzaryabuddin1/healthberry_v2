@@ -14,7 +14,20 @@ class Parties extends BaseController
         $me   = current_user();
         $city = \App\Libraries\Hb::userCity((int) $me['id']);
         $q    = db_connect()->table($c['table']);
-        if ($city === '') {
+        if ($me['role'] === 'manager') {
+            $team = \App\Libraries\Hb::scopeUserIds($me) ?: [(int) $me['id']];
+            $q->groupStart();
+            if ($city === '') {
+                $q->where('requested_by', $me['id']);
+            } else {
+                $q->groupStart()
+                    ->where('city', $city)
+                    ->groupStart()->where('status', 'active')->orWhere('requested_by', $me['id'])->groupEnd()
+                  ->groupEnd();
+            }
+            $q->orGroupStart()->whereIn('requested_by', $team)->where('status !=', 'active')->groupEnd();
+            $q->groupEnd();
+        } elseif ($city === '') {
             $q->where('requested_by', $me['id']);
         } else {
             $q->groupStart()
