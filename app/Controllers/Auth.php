@@ -62,6 +62,7 @@ class Auth extends BaseController
             $reason = ! is_dir($folder) || ! is_writable($folder)
                 ? 'The photo folder is not writable on the server.'
                 : 'The photo could not be saved. Please try again.';
+            log_message('error', 'Sign-in photo was not saved.');
 
             return redirect()->to('/sign-in-photo')->with('error', $reason);
         }
@@ -80,17 +81,29 @@ class Auth extends BaseController
         return redirect()->to(home_for_role($user['role']));
     }
 
-    /** Accept the camera photo as a normal form field, so sign-in does not depend on a file upload. */
+    /** Save the camera photo from the uploaded file, or from the fallback photo field. */
     private function savePostedPhoto(): ?string
     {
+        $file = $this->request->getFile('photo');
+        if ($file && $file->getError() !== UPLOAD_ERR_NO_FILE) {
+            $saved = Hb::saveImage($file, 'logins');
+            if ($saved) {
+                return $saved;
+            }
+            log_message('error', 'Sign-in photo upload failed. error=' . $file->getError() . ' mime=' . Hb::imageMime($file));
+        }
+
         $raw = (string) $this->request->getPost('photo_data');
         if (! str_starts_with($raw, 'data:image/jpeg;base64,')) {
-            $file = $this->request->getFile('photo');
+            log_message('error', 'Sign-in photo did not reach the server.');
 
-            return $file ? Hb::saveImage($file, 'logins') : null;
+            return null;
         }
-        $bin = base64_decode(substr($raw, strlen('data:image/jpeg;base64,')), true);
+        $b64 = str_replace(' ', '+', substr($raw, strlen('data:image/jpeg;base64,')));
+        $bin = base64_decode($b64, true);
         if ($bin === false || strlen($bin) < 100 || strlen($bin) > 2_000_000 || ! str_starts_with($bin, "\xFF\xD8\xFF")) {
+            log_message('error', 'Sign-in photo data was not a valid JPEG.');
+
             return null;
         }
         $dir = FCPATH . 'uploads/logins';

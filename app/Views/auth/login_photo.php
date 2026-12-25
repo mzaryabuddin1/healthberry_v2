@@ -16,14 +16,16 @@
     <h1 style="font-size:20px;font-weight:700;margin:0 0 4px">Take your sign-in photo</h1>
     <p class="hb-sub" style="margin:0 0 14px">Hello <?= esc($name) ?>. A photo is required every time you sign in.</p>
 
-    <?php if (session()->getFlashdata('error')): ?>
-      <div class="hb-flash hb-flash-error" style="text-align:left"><?= esc(session()->getFlashdata('error')) ?></div>
+    <?php $photoError = session()->getFlashdata('error'); ?>
+    <?php if ($photoError): ?>
+      <div class="hb-flash hb-flash-error" style="text-align:left"><?= esc($photoError) ?></div>
     <?php endif; ?>
     <div class="hb-flash hb-flash-error" id="camError" style="display:none;text-align:left"></div>
     <video id="cam" playsinline muted autoplay style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px;background:#222;transform:scaleX(-1)"></video>
 
-    <form method="post" action="<?= site_url('sign-in-photo') ?>" id="photoForm">
+    <form method="post" action="<?= site_url('sign-in-photo') ?>" id="photoForm" enctype="multipart/form-data">
       <?= csrf_field() ?>
+      <input type="file" name="photo" id="photoFile" accept="image/jpeg" hidden>
       <input type="hidden" name="photo_data" id="photoData">
       <button class="hb-btn hb-btn-primary hb-btn-block" id="shot" type="button" style="margin-top:14px" disabled>Capture &amp; sign in</button>
     </form>
@@ -33,7 +35,7 @@
 <script>
 (function () {
   var video = document.getElementById('cam'), btn = document.getElementById('shot'), box = document.getElementById('camError');
-  var form = document.getElementById('photoForm'), photoData = document.getElementById('photoData');
+  var form = document.getElementById('photoForm'), photoData = document.getElementById('photoData'), photoFile = document.getElementById('photoFile');
   var stream = null;
   function fail(msg) { box.textContent = msg; box.style.display = 'block'; }
   function start() {
@@ -53,6 +55,18 @@
     c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
     c.toBlob(function (blob) {
       if (!blob) { fail('The photo could not be captured. Please try again.'); btn.disabled = false; return; }
+      var attached = false;
+      try {
+        var transfer = new DataTransfer();
+        transfer.items.add(new File([blob], 'signin.jpg', { type: 'image/jpeg' }));
+        photoFile.files = transfer.files;
+        attached = photoFile.files && photoFile.files.length === 1;
+      } catch (e) { attached = false; }
+      if (attached) {
+        if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+        form.submit();
+        return;
+      }
       var reader = new FileReader();
       reader.onload = function () {
         photoData.value = reader.result;
