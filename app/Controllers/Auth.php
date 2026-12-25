@@ -58,14 +58,32 @@ class Auth extends BaseController
 
             return $this->response->setJSON(['redirect' => site_url('login')]);
         }
-        $photo = Hb::saveImage($this->request->getFile('photo'), 'logins');
-        if (! $photo) {
-            return $this->response->setJSON(['message' => 'The photo could not be saved. Please try again.', 'csrf' => csrf_hash()]);
+        $file = $this->request->getFile('photo');
+        if (! $file) {
+            return $this->response->setJSON(['message' => 'The photo did not reach the server. Please try again.', 'csrf' => csrf_hash()]);
         }
-        db_connect()->table('login_photos')->insert([
-            'user_id' => $user['id'], 'photo' => $photo, 'ip_address' => $this->request->getIPAddress(),
-            'user_agent' => mb_substr((string) $this->request->getUserAgent(), 0, 255), 'created_at' => date('Y-m-d H:i:s'),
-        ]);
+        if (! $file->isValid()) {
+            return $this->response->setJSON(['message' => 'The photo upload failed. Please try again.', 'csrf' => csrf_hash()]);
+        }
+        $photo = Hb::saveImage($file, 'logins');
+        if (! $photo) {
+            $folder = FCPATH . 'uploads/logins';
+            $reason = ! is_dir($folder) || ! is_writable($folder)
+                ? 'The photo folder is not writable on the server.'
+                : 'The photo could not be saved. Please try again.';
+
+            return $this->response->setJSON(['message' => $reason, 'csrf' => csrf_hash()]);
+        }
+        try {
+            db_connect()->table('login_photos')->insert([
+                'user_id' => $user['id'], 'photo' => $photo, 'ip_address' => $this->request->getIPAddress(),
+                'user_agent' => mb_substr((string) $this->request->getUserAgent(), 0, 255), 'created_at' => date('Y-m-d H:i:s'),
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', 'Login photo record failed: ' . $e->getMessage());
+
+            return $this->response->setJSON(['message' => 'The photo was taken but sign-in could not be finished. Ask admin to run the database update.', 'csrf' => csrf_hash()]);
+        }
         $this->signIn($user);
 
         return $this->response->setJSON(['redirect' => site_url(ltrim(home_for_role($user['role']), '/'))]);
@@ -75,7 +93,7 @@ class Auth extends BaseController
     private function pendingUser(): ?array
     {
         $p = session()->get('pending_login');
-        if (! $p || time() - $p['at'] > 300) {
+        if (! $p || time() - $p['at'] > 900) {
             return null;
         }
 

@@ -48,9 +48,16 @@
       var fd = new FormData();
       fd.append(csrf.name, csrf.value);
       fd.append('photo', blob, 'signin.jpg');
-      fetch('<?= site_url('sign-in-photo') ?>', { method: 'POST', body: fd, credentials: 'same-origin' })
-        .then(function (r) { return r.json(); })
-        .then(function (j) {
+      fetch('<?= site_url('sign-in-photo') ?>', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-CSRF-TOKEN': csrf.value } })
+        .then(function (r) { return r.text().then(function (t) { return { status: r.status, text: t }; }); })
+        .then(function (res) {
+          var j = null;
+          try { j = JSON.parse(res.text); } catch (e) {}
+          if (!j) {
+            fail(res.status === 403 ? 'Sign-in check failed. Reload the page and try again.' : 'The photo could not be sent. Reload the page and try again.');
+            btn.disabled = false;
+            return;
+          }
           if (j.redirect) { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); location.href = j.redirect; return; }
           if (j.csrf) csrf.value = j.csrf;
           fail(j.message || 'The photo could not be saved. Please try again.'); btn.disabled = false;

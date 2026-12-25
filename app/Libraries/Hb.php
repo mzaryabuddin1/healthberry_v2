@@ -248,16 +248,48 @@ class Hb
         if (! $file || ! $file->isValid() || $file->hasMoved()) {
             return null;
         }
-        if (! in_array($file->getMimeType(), ['image/jpeg', 'image/png', 'image/webp'], true)) {
+        if (! in_array(self::imageMime($file), ['image/jpeg', 'image/png', 'image/webp'], true)) {
             return null;
         }
         $target = FCPATH . 'uploads/' . $dir;
-        if (! is_dir($target)) {
-            mkdir($target, 0775, true);
+        if (! is_dir($target) && ! @mkdir($target, 0775, true) && ! is_dir($target)) {
+            return null;
         }
-        $name = $file->getRandomName();
-        $file->move($target, $name);
+        if (! is_writable($target)) {
+            return null;
+        }
+        try {
+            $name = $file->getRandomName();
+            $file->move($target, $name);
+        } catch (\Throwable $e) {
+            log_message('error', 'Image save failed: ' . $e->getMessage());
+
+            return null;
+        }
+
         return 'uploads/' . $dir . '/' . $name;
+    }
+
+    /** Mime from the file itself. Falls back to the image header when the server reports a generic type. */
+    public static function imageMime($file): string
+    {
+        $mime = strtolower((string) $file->getMimeType());
+        if (in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            return $mime;
+        }
+        $path = method_exists($file, 'getTempName') ? $file->getTempName() : $file->getRealPath();
+        $head = is_string($path) && is_file($path) ? (string) file_get_contents($path, false, null, 0, 16) : '';
+        if (str_starts_with($head, "\xFF\xD8\xFF")) {
+            return 'image/jpeg';
+        }
+        if (str_starts_with($head, "\x89PNG\r\n\x1A\n")) {
+            return 'image/png';
+        }
+        if (str_starts_with($head, 'RIFF') && substr($head, 8, 4) === 'WEBP') {
+            return 'image/webp';
+        }
+
+        return $mime;
     }
 
     /**
