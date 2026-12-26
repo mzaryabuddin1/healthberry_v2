@@ -125,7 +125,8 @@ class Visits extends BaseController
             return redirect()->back()->withInput()->with('error', 'Select at least one ' . $type . ' to visit.');
         }
         $partyQ = $db->table($table)->select('id')->whereIn('id', $partyIds)->where('status', 'active');
-        $cityLocked = in_array($me['role'], ['field_user', 'manager'], true) && (! $fromField || $me['role'] === 'field_user');
+        // Field app plans may be in any city (intercity tours); the back office stays limited to the person's own.
+        $cityLocked = ! $fromField && in_array($me['role'], ['field_user', 'manager'], true);
         if ($cityLocked) {
             $city = Hb::userCity((int) $me['id']);
             if ($city === '') {

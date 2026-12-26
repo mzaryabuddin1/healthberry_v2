@@ -39,13 +39,8 @@ class Visits extends BaseController
     public function planForm()
     {
         $me = current_user();
-        // A field user plans only the doctors of their own city. A manager may still pick another city.
-        if ($me['role'] === 'field_user') {
-            $city   = Hb::userCity((int) $me['id']);
-            $cities = $city === '' ? [] : [$city];
-        } else {
-            [$city, $cities] = Hb::planCity((int) $me['id'], (string) $this->request->getGet('city'));
-        }
+        // Their own city is picked first; any other city can be chosen for an intercity tour.
+        [$city, $cities] = Hb::planCity((int) $me['id'], (string) $this->request->getGet('city'));
 
         return view('field/plan', [
             'title' => 'Plan my visits', 'back' => 'field/visits', 'hbf' => 'visits', 'me' => $me, 'city' => $city, 'cities' => $cities,

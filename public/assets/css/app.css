@@ -293,6 +293,9 @@ form.hb-touched .hbf-field input:invalid, form.hb-touched .hbf-field select:inva
 .hb-chip-opt.wide { display:flex; width:100%; }
 .hb-chip-opt.wide span { width:100%; border-radius:12px; flex-direction:row; justify-content:space-between; align-items:center; gap:10px; }
 .hb-chip-opt.wide span small { text-align:right; }
+.hb-chip-opt.wide.hb-docpick span { flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:1px; }
+.hb-chip-opt.wide.hb-docpick span small { text-align:left; }
+.hb-docpick em { font-style:normal; }
 
 /* key / value rows on the admin side */
 .hb-kv { display:flex; justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px dashed #e5ebe7; font-size:14px; }
