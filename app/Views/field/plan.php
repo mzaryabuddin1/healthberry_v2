@@ -1,7 +1,9 @@
 <?= $this->extend('layouts/field') ?>
 <?= $this->section('content') ?>
 <?php if ($city === ''): ?>
-  <div class="hbf-card hbf-muted">No active doctors yet, so there is nothing to plan.</div>
+  <div class="hbf-card" style="text-align:center">
+    <a class="hbf-btn danger sm" style="display:inline-flex;border-radius:99px;height:32px;font-size:13px" href="<?= site_url('field/doctors/new') ?>"><?= icon('plus', 15) ?> Add doctor</a>
+  </div>
 <?php else: ?>
 <form class="hbf-card" method="post" action="<?= site_url('field/plan') ?>" id="planForm" novalidate>
   <?= csrf_field() ?>
@@ -24,7 +26,9 @@
     <?php foreach ($doctors as $d): ?>
       <label class="hb-chip-opt wide hb-docpick" data-n="<?= esc(mb_strtolower($d['name'] . ' ' . $d['specialty'] . ' ' . $d['chemist_name'] . ' ' . $d['area']), 'attr') ?>" data-lat="<?= esc($d['lat'] ?? '', 'attr') ?>" data-lng="<?= esc($d['lng'] ?? '', 'attr') ?>"><input type="checkbox" name="doctor_ids[]" value="<?= $d['id'] ?>" <?= (int) ($pick ?? 0) === (int) $d['id'] ? 'checked' : '' ?>><span><b><?= esc($d['name']) ?></b><?php if ($d['specialty']): ?><small><?= esc($d['specialty']) ?></small><?php endif; ?><?php if ($d['chemist_name']): ?><small>Chemist: <?= esc($d['chemist_name']) ?></small><?php endif; ?><small><?= esc($d['area'] ?: $d['clinic_name']) ?><em class="near-dist"></em></small></span></label>
     <?php endforeach; ?>
-    <?php if (! $doctors): ?><div class="hbf-muted">No active doctors in <?= esc($city) ?>.</div><?php endif; ?>
+  </div>
+  <div id="noDoc" style="text-align:center;margin-top:8px" <?= $doctors ? 'hidden' : '' ?>>
+    <a class="hbf-btn danger sm" style="display:inline-flex;border-radius:99px;height:32px;font-size:13px" href="<?= site_url('field/doctors/new') ?>"><?= icon('plus', 15) ?> Add doctor</a>
   </div>
   <button class="hbf-btn" type="submit" style="margin-top:14px">Plan visits</button>
 </form>
@@ -52,7 +56,9 @@
   });
   document.getElementById('pf').addEventListener('input', function () {
     var q = this.value.toLowerCase().trim();
-    docs.querySelectorAll('.hb-chip-opt').forEach(function (l) { l.style.display = !q || l.dataset.n.indexOf(q) > -1 ? '' : 'none'; });
+    var found = 0;
+    docs.querySelectorAll('.hb-chip-opt').forEach(function (l) { var show = !q || l.dataset.n.indexOf(q) > -1; l.style.display = show ? '' : 'none'; if (show) found++; });
+    document.getElementById('noDoc').hidden = found > 0;
   });
   function count() { document.getElementById('cnt').textContent = docs.querySelectorAll('input:checked').length; }
   form.addEventListener('change', count);

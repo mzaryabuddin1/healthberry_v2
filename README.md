@@ -10,6 +10,8 @@ Field visits, doctor/chemist records, invoices, targets and gifts for Health Ber
 
 Demo logins (password `password123`): `admin`, `manager`, `field`, `sales`. Change these before going live.
 
+**Live site:** don't run `DemoSeeder`. Run `php spark migrate` then `php spark db:seed ProductionSeeder`. It adds the settings, the cities of Pakistan and one `admin` account, and prints a random password once.
+
 ## Structure
 - `/admin` back office (Super Admin, Manager, Sales User), themed from `theme/` (Unimart) recoloured to the Health Berry palette in `public/assets/css/brand.css`
 - `/field` mobile-first PWA for Field Users (and Manager's own visits): manifest, service worker, offline page, install prompt
