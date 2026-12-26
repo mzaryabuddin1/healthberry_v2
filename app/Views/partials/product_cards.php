@@ -30,8 +30,6 @@
           <a class="hb-pc-leaflet" href="<?= base_url($r['attachment']) ?>" target="_blank" rel="noopener"><?= icon('file-text', 16) ?> View file</a>
         <?php endif; ?>
         <a class="hb-pc-leaflet" href="<?= base_url($r['attachment']) ?>" download="<?= esc($r['attachment_name'], 'attr') ?>"><?= icon('download', 16) ?> Download file</a>
-      <?php else: ?>
-        <span class="hb-pc-leaflet is-off" style="margin-top:8px">No attachment</span>
       <?php endif; ?>
     </div>
   </article>
