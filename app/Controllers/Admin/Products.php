@@ -3,6 +3,7 @@
 namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
+use App\Libraries\ListTable;
 use App\Libraries\Hb;
 
 class Products extends BaseController
@@ -11,8 +12,31 @@ class Products extends BaseController
 
     public function index()
     {
-        $rows = db_connect()->table('products')->orderBy('name')->get()->getResultArray();
-        return view('admin/products/index', ['title' => 'Products', 'rows' => $rows]);
+        $list = new ListTable('admin/products', ['q', 'status', 'unit'], [
+            'name' => 'name', 'sku' => 'sku', 'pack' => 'pack', 'unit' => 'unit', 'mrp' => 'mrp', 'tp' => 'tp', 'status' => 'is_active', 'created' => 'created_at',
+        ], ['created', 'mrp', 'tp']);
+        $f = $list->f;
+        $q = db_connect()->table('products');
+        if ($f['q'] !== '') {
+            $q->groupStart()->like('name', $f['q'])->orLike('sku', $f['q'])->groupEnd();
+        }
+        if ($f['status'] !== '') {
+            $q->where('is_active', $f['status'] === 'active' ? 1 : 0);
+        }
+        if ($f['unit'] !== '') {
+            $q->where('unit', $f['unit']);
+        }
+        $default = static fn ($q) => $q->orderBy('name');
+
+        if ($list->wantsCsv()) {
+            return $list->csv('products', ['Product', 'SKU', 'Pack', 'Strength', 'Unit', 'MRP', 'TP', 'Status', 'Added on'], array_map(static fn ($r) => [
+                $r['name'], $r['sku'], $r['pack'], $r['strength'], $r['unit'], $r['mrp'], $r['tp'], $r['is_active'] ? 'Active' : 'Inactive', $r['created_at'],
+            ], $list->all($q, $default, 'id')));
+        }
+
+        $units = array_column(db_connect()->table('products')->select('unit')->distinct()->where('unit IS NOT NULL', null, false)->where('unit !=', '')->orderBy('unit')->get()->getResultArray(), 'unit');
+
+        return view('admin/products/index', ['title' => 'Products', 'list' => $list, 'rows' => $list->rows($q, $default, 'id'), 'units' => array_combine($units, $units)]);
     }
 
     public function catalogue()

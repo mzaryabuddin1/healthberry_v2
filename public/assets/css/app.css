@@ -469,3 +469,9 @@ button.hb-cal-d.pick { cursor:pointer; } button.hb-cal-d.pick:hover { border-col
 .hb-pin { display:grid; place-items:center; flex:none; width:24px; height:24px; border-radius:50%; background:#21aa5b; color:#fff; font:700 12px/1 system-ui,sans-serif; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.35); }
 .hb-pin.chemist { background:#3b82f6; }
 .hb-pin.attendance { background:#f59e0b; }
+
+.hb-pager { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-top:14px; }
+.hb-pager-links { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.hb-sort { color:inherit; text-decoration:none; white-space:nowrap; }
+.hb-sort span { opacity:.35; font-size:10px; }
+.hb-sort.on, .hb-sort.on span { color:var(--hb-primary); opacity:1; }

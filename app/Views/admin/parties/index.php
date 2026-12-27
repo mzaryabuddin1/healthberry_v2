@@ -1,15 +1,16 @@
 <?= $this->extend('layouts/admin') ?>
 <?= $this->section('content') ?>
 <?php $me = current_user(); $stages = ['manager_review', 'super_admin_review', 'active', 'returned', 'rejected', 'inactive']; ?>
+<form class="hb-filters" method="get" style="margin-bottom:12px">
+  <?= $list->hidden() ?>
+  <?= $list->search($type === 'doctors' ? 'Name, clinic, area or contact' : 'Shop, owner, area or contact') ?>
+  <?= $list->select('status', 'All statuses', array_combine($stages, array_map(static fn ($s) => ucwords(str_replace('_', ' ', $s)), $stages))) ?>
+  <?= $list->select('city', 'All cities', $cities) ?>
+  <?php if ($type === 'doctors'): ?><?= $list->select('specialty', 'All specialities', $specialties) ?><?php endif; ?>
+  <?= $list->select('by', 'Requested by anyone', $requesters) ?>
+  <?= $list->buttons() ?>
+</form>
 <div class="hb-toolbar">
-  <form class="hb-filters" method="get">
-    <div class="hb-field"><input class="hb-input" name="q" placeholder="Search name or area" value="<?= esc(service('request')->getGet('q')) ?>"></div>
-    <div class="hb-field"><select class="hb-select" name="status" onchange="this.form.submit()">
-      <option value="">All statuses</option>
-      <?php foreach ($stages as $s): ?><option value="<?= $s ?>" <?= $status === $s ? 'selected' : '' ?>><?= ucwords(str_replace('_', ' ', $s)) ?></option><?php endforeach; ?>
-    </select></div>
-    <button class="hb-btn hb-btn-outline">Filter</button>
-  </form>
   <?php if (! has_role('super_admin')): ?><div class="hb-sub"><?= $city !== '' ? 'Showing ' . esc($city) . ', and requests from your team.' : 'Showing requests from your team. Your account has no city.' ?></div><?php endif; ?>
   <div class="hb-actions">
   <?php if ($type === 'doctors' && has_role('super_admin')): ?><a class="hb-btn hb-btn-outline" href="<?= site_url('admin/doctors/merge') ?>"><i data-lucide="users" class="h-4 w-4"></i> Merge duplicates</a><?php endif; ?>
@@ -19,7 +20,7 @@
 
 <div class="hb-card hb-card-flush"><div class="hb-table-wrap">
 <table class="hb-table">
-  <thead><tr><th><?= esc($c['label']) ?></th><th>Area</th><th>Contact</th><th>Requested by</th><th>Status</th><th></th></tr></thead>
+  <thead><tr><?= $list->th('name', $c['label']) . $list->th('area', 'Area') . $list->th('city', 'City') . $list->th('contact', 'Contact') . $list->th('requester', 'Requested by') . $list->th('status', 'Status') . $list->th('created', 'Added on') ?><th></th></tr></thead>
   <tbody>
   <?php foreach ($rows as $r): $stage = $r['status']; ?>
     <tr>
@@ -42,9 +43,11 @@
         <?php if ($extra): ?><div class="hb-sub"><?= esc(implode(' · ', $extra)) ?></div><?php endif; ?>
         <?php if ($r['return_reason']): ?><div class="hb-error">Reason: <?= esc($r['return_reason']) ?></div><?php endif; ?></td>
       <td><?= esc($r['area']) ?><?php if ($r['lat']): ?><div class="hb-sub"><a target="_blank" rel="noopener" href="https://maps.google.com/?q=<?= $r['lat'] ?>,<?= $r['lng'] ?>" style="color:var(--hb-primary)">Map pin</a></div><?php endif; ?></td>
+      <td><?= esc($r['city'] ?: '-') ?></td>
       <td><?= esc($r['contact']) ?></td>
       <td><?= esc($r['requester'] ?? '-') ?></td>
       <td><?= status_badge($stage) ?></td>
+      <td style="white-space:nowrap"><?= $r['created_at'] ? esc(date('d M Y', strtotime($r['created_at']))) : '-' ?></td>
       <td>
         <a class="hb-btn hb-btn-outline hb-btn-sm" style="margin-bottom:6px" href="<?= site_url("admin/$type/{$r['id']}/edit") ?>">Edit</a>
         <?php
@@ -66,7 +69,8 @@
       </td>
     </tr>
   <?php endforeach; ?>
-  <?php if (! $rows): ?><tr><td colspan="6" class="hb-empty">No <?= strtolower($c['title']) ?> found.</td></tr><?php endif; ?>
+  <?php if (! $rows): ?><tr><td colspan="8" class="hb-empty">No <?= strtolower($c['title']) ?> found.</td></tr><?php endif; ?>
   </tbody>
 </table></div></div>
+<?= $list->pager() ?>
 <?= $this->endSection() ?>

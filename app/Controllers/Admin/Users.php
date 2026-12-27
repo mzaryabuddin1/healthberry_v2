@@ -23,17 +23,77 @@ class Users extends BaseController
         return $target['role'] === 'field_user' && (int) $target['manager_id'] === $me['id'];
     }
 
+    private const PER_PAGE = 20;
+
+    /** Sort key in the URL => column. */
+    private const SORTS = [
+        'name' => 'u.name', 'login_id' => 'u.login_id', 'role' => 'u.role', 'team' => 't.name', 'manager' => 'm.name',
+        'city' => 'u.city', 'status' => 'u.is_active', 'created' => 'u.created_at',
+    ];
+
     public function index()
     {
-        $me = $this->me();
-        $q  = db_connect()->table('users u')->select('u.*, m.name AS manager_name, t.name AS team_name')->join('users m', 'm.id = u.manager_id', 'left')->join('teams t', 't.id = u.team_id', 'left');
-        if ($me['role'] === 'manager') {
-            $q->where('u.manager_id', $me['id']);
+        $me    = $this->me();
+        $db    = db_connect();
+        $get   = fn (string $k): string => is_string($v = $this->request->getGet($k)) ? trim($v) : '';
+        $f     = ['q' => $get('q'), 'role' => $get('role'), 'team' => $get('team'), 'city' => $get('city'), 'status' => $get('status')];
+        $scope = static function ($b) use ($me) {
+            if ($me['role'] === 'manager') {
+                $b->where('u.manager_id', $me['id']);
+            }
+
+            return $b;
+        };
+
+        $q = $scope($db->table('users u')->select('u.*, m.name AS manager_name, t.name AS team_name')->join('users m', 'm.id = u.manager_id', 'left')->join('teams t', 't.id = u.team_id', 'left'));
+        if ($f['q'] !== '') {
+            $q->groupStart()->like('u.name', $f['q'])->orLike('u.login_id', $f['q'])->orLike('u.email', $f['q'])->orLike('u.mobile', $f['q'])->groupEnd();
         }
-        if ($role = $this->request->getGet('role')) {
-            $q->where('u.role', $role);
+        if ($f['role'] !== '') {
+            $q->where('u.role', $f['role']);
         }
-        return view('admin/users/index', ['title' => 'Users', 'users' => $q->orderBy('u.role')->orderBy('u.name')->get()->getResultArray()]);
+        if ($f['team'] !== '') {
+            $q->where('u.team_id', (int) $f['team']);
+        }
+        if ($f['city'] !== '') {
+            $q->where('u.city', $f['city']);
+        }
+        if ($f['status'] === 'pending') {
+            $q->where('u.pending_approval', 1);
+        } elseif ($f['status'] === 'active' || $f['status'] === 'inactive') {
+            $q->where('u.pending_approval', 0)->where('u.is_active', $f['status'] === 'active' ? 1 : 0);
+        }
+
+        $total = $q->countAllResults(false);
+        $pages = max(1, (int) ceil($total / self::PER_PAGE));
+        $page  = min($pages, max(1, (int) $get('page')));
+        $sort = isset(self::SORTS[$get('sort')]) ? $get('sort') : '';
+        $dir  = $get('dir') === 'desc' ? 'desc' : 'asc';
+        if ($sort === '') {
+            $q->orderBy('u.role')->orderBy('u.name');
+        } else {
+            $q->orderBy(self::SORTS[$sort], $dir);
+            if ($sort !== 'name') {
+                $q->orderBy('u.name');
+            }
+        }
+        $users = $q->orderBy('u.id', $sort === 'created' ? $dir : 'asc')->get(self::PER_PAGE, ($page - 1) * self::PER_PAGE)->getResultArray();
+
+        $cities = $scope($db->table('users u')->select('u.city')->distinct()->where('u.city IS NOT NULL', null, false)->where('u.city !=', '')->orderBy('u.city'))->get()->getResultArray();
+
+        return view('admin/users/index', [
+            'title'   => 'Users',
+            'users'   => $users,
+            'f'       => $f,
+            'sort'    => $sort,
+            'dir'     => $dir,
+            'cities'  => array_column($cities, 'city'),
+            'teams'   => $db->table('teams')->select('id, name')->orderBy('name')->get()->getResultArray(),
+            'total'   => $total,
+            'page'    => $page,
+            'pages'   => $pages,
+            'perPage' => self::PER_PAGE,
+        ]);
     }
 
     /** Progress dashboard of one user (attendance, calls, visits, sales). Visible to Super Admin, and to a manager for their own team. */

@@ -1,17 +1,19 @@
 <?= $this->extend('layouts/admin') ?>
 <?= $this->section('content') ?>
 <?php $st = ['pending_approval', 'planned', 'checked_in', 'completed', 'missed', 'cancelled', 'rejected']; ?>
+<form class="hb-filters" method="get" style="margin-bottom:12px">
+  <?= $list->hidden() ?>
+  <?= $list->search('Doctor or chemist') ?>
+  <?= $list->date('from', 'From') ?>
+  <?= $list->date('to', 'To') ?>
+  <?= $list->select('user', 'All users', $users) ?>
+  <?= $list->select('status', 'All statuses', array_combine($st, array_map(static fn ($s) => ucwords(str_replace('_', ' ', $s)), $st))) ?>
+  <?= $list->select('type', 'Doctors and chemists', ['doctor' => 'Doctors', 'chemist' => 'Chemists']) ?>
+  <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" name="exception" value="1" style="appearance:auto;width:16px;height:16px;accent-color:var(--hb-primary)" <?= $list->f['exception'] !== '' ? 'checked' : '' ?>> GPS exceptions</label>
+  <?= $list->buttons() ?>
+</form>
 <div class="hb-toolbar">
-  <form class="hb-filters" method="get">
-    <div class="hb-field"><label>From</label><input class="hb-input" type="date" name="from" value="<?= esc($g['from'] ?? '') ?>"></div>
-    <div class="hb-field"><label>To</label><input class="hb-input" type="date" name="to" value="<?= esc($g['to'] ?? '') ?>"></div>
-    <div class="hb-field"><label>User</label><select class="hb-select" name="user"><option value="">All</option>
-      <?php foreach ($users as $u): ?><option value="<?= $u['id'] ?>" <?= ($g['user'] ?? '') == $u['id'] ? 'selected' : '' ?>><?= esc($u['name']) ?></option><?php endforeach; ?></select></div>
-    <div class="hb-field"><label>Status</label><select class="hb-select" name="status"><option value="">All</option>
-      <?php foreach ($st as $s): ?><option value="<?= $s ?>" <?= ($g['status'] ?? '') === $s ? 'selected' : '' ?>><?= ucwords(str_replace('_', ' ', $s)) ?></option><?php endforeach; ?></select></div>
-    <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" name="exception" value="1" <?= ! empty($g['exception']) ? 'checked' : '' ?>> GPS exceptions</label>
-    <button class="hb-btn hb-btn-outline">Filter</button>
-  </form>
+  <div class="hb-sub"><?= $recent ? 'Showing the last 7 days and upcoming visits. Pick a From date to see older ones.' : '' ?></div>
   <div class="hb-actions">
     <?php if ($me['role'] === 'manager'): ?>
       <a class="hb-btn hb-btn-primary" href="<?= site_url('field/plan') ?>"><i data-lucide="calendar" class="h-4 w-4"></i> Plan my own visits</a>
@@ -24,7 +26,7 @@
 
 <div class="hb-card hb-card-flush"><div class="hb-table-wrap">
 <table class="hb-table">
-  <thead><tr><th>Date</th><th>User</th><th>Doctor / Chemist</th><th>Window</th><th>Status</th><th>Check-in</th><th></th></tr></thead>
+  <thead><tr><?= $list->th('date', 'Date') . $list->th('user', 'User') . $list->th('target', 'Doctor / Chemist') . $list->th('window', 'Window') . $list->th('status', 'Status') . $list->th('checkin', 'Check-in') ?><th></th></tr></thead>
   <tbody>
   <?php foreach ($rows as $r): ?>
     <tr>
@@ -56,4 +58,5 @@
   <?php if (! $rows): ?><tr><td colspan="7" class="hb-empty">No visits for these filters.</td></tr><?php endif; ?>
   </tbody>
 </table></div></div>
+<?= $list->pager() ?>
 <?= $this->endSection() ?>

@@ -4,6 +4,7 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
 use App\Libraries\Hb;
+use App\Libraries\ListTable;
 
 class Invoices extends BaseController
 {
@@ -51,23 +52,64 @@ class Invoices extends BaseController
 
     public function index()
     {
-        $me = current_user();
-        $q  = $this->base()->where('i.status !=', 'draft');
-        if ($me['role'] === 'manager') {
-            $q->whereIn('i.field_user_id', Hb::scopeUserIds($me));
+        $me   = current_user();
+        $team = $me['role'] === 'manager' ? Hb::scopeUserIds($me) : null;
+        $list = new ListTable('admin/invoices', ['q', 'status', 'user', 'from', 'to'], [
+            'invoice' => 'i.invoice_no', 'user' => 'u.name', 'party' => 'COALESCE(d.name, c.shop_name)',
+            'visit' => 'v.visit_date', 'created' => 'i.created_at', 'total' => 'i.total', 'status' => 'i.status',
+        ], ['created', 'visit', 'total']);
+        $f = $list->f;
+
+        $q = $this->base()->where('i.status !=', 'draft');
+        if ($team !== null) {
+            $q->whereIn('i.field_user_id', $team);
         }
-        $status = $this->request->getGet('status');
-        if ($status) {
-            $q->where('i.status', $status);
-        } elseif ($me['role'] === 'sales_user') {
-            // Everything stays listed after a decision; the ones still waiting for verification come first.
-            $q->orderBy("i.status = 'submitted'", 'DESC', false);
+        if ($f['q'] !== '') {
+            $q->groupStart()->like('i.invoice_no', $f['q'])->orLike('d.name', $f['q'])->orLike('c.shop_name', $f['q'])->groupEnd();
         }
+        if ($f['status'] !== '') $q->where('i.status', $f['status']);
+        if ($f['user'] !== '')   $q->where('i.field_user_id', (int) $f['user']);
+        if ($f['from'] !== '')   $q->where('i.created_at >=', $f['from'] . ' 00:00:00');
+        if ($f['to'] !== '')     $q->where('i.created_at <=', $f['to'] . ' 23:59:59');
+
+        $default = static function ($q) use ($me, $f) {
+            if ($f['status'] === '' && $me['role'] === 'sales_user') {
+                // Everything stays listed after a decision; the ones still waiting for verification come first.
+                $q->orderBy("i.status = 'submitted'", 'DESC', false);
+            }
+        };
+
+        if ($list->wantsCsv()) {
+            return $this->export($list, $list->all($q, $default, 'i.id'));
+        }
+
+        $users = db_connect()->table('invoices i')->select('u.id, u.name')->distinct()->join('users u', 'u.id = i.field_user_id')->where('i.status !=', 'draft')->orderBy('u.name');
+        if ($team !== null) {
+            $users->whereIn('i.field_user_id', $team);
+        }
+
         return view('admin/invoices/index', [
-            'title' => 'Invoices',
-            'rows'  => $q->orderBy('i.id', 'DESC')->limit(300)->get()->getResultArray(),
-            'status' => $status, 'me' => $me,
+            'title' => 'Invoices', 'list' => $list, 'me' => $me,
+            'rows'  => $list->rows($q, $default, 'i.id'),
+            'users' => array_column($users->get()->getResultArray(), 'name', 'id'),
         ]);
+    }
+
+    /** One line per invoice; the products are listed together in one column. */
+    private function export(ListTable $list, array $rows)
+    {
+        $items = [];
+        foreach (array_chunk(array_column($rows, 'id'), 500) as $ids) {
+            foreach (db_connect()->table('invoice_items it')->select('it.invoice_id, it.qty, it.bonus, p.name')->join('products p', 'p.id = it.product_id', 'left')->whereIn('it.invoice_id', $ids)->orderBy('it.id')->get()->getResultArray() as $it) {
+                $items[$it['invoice_id']][] = $it['name'] . ' x ' . qty_bonus($it['qty'], $it['bonus']);
+            }
+        }
+        $header = ['Invoice', 'Created on', 'Field user', 'Doctor', 'Chemist', 'Visit date', 'Products', 'Total (PKR)', 'Status', 'Approved on', 'Remarks'];
+
+        return $list->csv('invoices', $header, array_map(static fn ($r) => [
+            $r['invoice_no'] ?: '#' . $r['id'], $r['created_at'], $r['field_name'], $r['doctor_name'], $r['chemist_name'], $r['visit_date'],
+            implode('; ', $items[$r['id']] ?? []), $r['total'], ucwords(str_replace('_', ' ', $r['status'])), $r['approved_at'], $r['remarks'],
+        ], $rows));
     }
 
     public function show(int $id)

@@ -4,6 +4,7 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
 use App\Libraries\Hb;
+use App\Libraries\ListTable;
 use App\Libraries\PartySpec;
 
 /** Doctors and Chemists: separate lists, same approval flow (Field User -> Manager -> Super Admin -> Active). */
@@ -22,48 +23,101 @@ class Parties extends BaseController
 
     public function index(string $type)
     {
-        $c  = self::CFG[$type];
-        $db = db_connect();
-        $q  = $db->table($c['table'] . ' t')->select('t.*, u.name AS requester')->join('users u', 'u.id = t.requested_by', 'left');
+        $c    = self::CFG[$type];
+        $db   = db_connect();
+        $me   = current_user();
+        $city = $me['role'] === 'super_admin' ? '' : Hb::userCity((int) $me['id']);
+        $list = new ListTable('admin/' . $type, ['q', 'status', 'city', 'specialty', 'by'], [
+            'name' => 't.' . $c['name'], 'area' => 't.area', 'city' => 't.city', 'contact' => 't.contact',
+            'requester' => 'u.name', 'status' => 't.status', 'created' => 't.created_at',
+        ]);
+        $f = $list->f;
+
+        // What this user may see at all; the filters below only narrow it.
+        $base = static function () use ($db, $c, $type, $me, $city) {
+            $q = $db->table($c['table'] . ' t')->join('users u', 'u.id = t.requested_by', 'left');
+            if ($type === 'doctors') {
+                $q->where('t.merged_into', null);   // merged duplicates stay in history only
+            }
+            if ($me['role'] === 'manager') {
+                // City list for planning, plus every request from this manager's own team.
+                // A field user in another city still reports to this manager.
+                $team = Hb::scopeUserIds($me) ?: [(int) $me['id']];
+                $q->groupStart();
+                if ($city !== '') {
+                    $q->where('t.city', $city);
+                } else {
+                    $q->where('t.id', 0);
+                }
+                $q->orWhereIn('t.requested_by', $team);
+                $q->groupEnd();
+            } elseif ($me['role'] !== 'super_admin') {
+                if ($city === '') {
+                    $q->where('t.id', 0);
+                } else {
+                    $q->where('t.city', $city);
+                }
+            }
+
+            return $q;
+        };
+
+        $q = $base()->select('t.*, u.name AS requester');
         if ($type === 'doctors') {
             $q->select('ch.shop_name AS chemist_name')->join('chemists ch', 'ch.id = t.chemist_id', 'left');
         }
+        if ($f['q'] !== '') {
+            $q->groupStart()->like('t.' . $c['name'], $f['q'])->orLike('t.area', $f['q'])->orLike('t.contact', $f['q']);
+            $q->orLike('t.' . ($type === 'doctors' ? 'clinic_name' : 'owner_name'), $f['q'])->groupEnd();
+        }
+        if ($f['status'] !== '') {
+            $q->where('t.status', $f['status']);
+        }
+        if ($f['city'] !== '') {
+            $q->where('t.city', $f['city']);
+        }
+        if ($f['specialty'] !== '' && $type === 'doctors') {
+            $q->where('t.specialty', $f['specialty']);
+        }
+        if ($f['by'] !== '') {
+            $q->where('t.requested_by', (int) $f['by']);
+        }
+        $default = static fn ($q) => $q->orderBy('t.id', 'DESC');
 
-        if ($type === 'doctors') {
-            $q->where('t.merged_into', null);   // merged duplicates stay in history only
+        if ($list->wantsCsv()) {
+            return $this->export($list, $type, $list->all($q, $default, 't.id'));
         }
-        $status = $this->request->getGet('status');
-        if ($status) {
-            $q->where('t.status', $status);
-        }
-        if ($s = trim((string) $this->request->getGet('q'))) {
-            $q->groupStart()->like('t.' . $c['name'], $s)->orLike('t.area', $s)->groupEnd();
-        }
-        $me   = current_user();
-        $city = $me['role'] === 'super_admin' ? '' : Hb::userCity((int) $me['id']);
-        if ($me['role'] === 'manager') {
-            // City list for planning, plus every request from this manager's own team.
-            // A field user in another city still reports to this manager.
-            $team = Hb::scopeUserIds($me) ?: [(int) $me['id']];
-            $q->groupStart();
-            if ($city !== '') {
-                $q->where('t.city', $city);
-            } else {
-                $q->where('t.id', 0);
-            }
-            $q->orWhereIn('t.requested_by', $team);
-            $q->groupEnd();
-        } elseif ($me['role'] !== 'super_admin') {
-            if ($city === '') {
-                $q->where('t.id', 0);
-            } else {
-                $q->where('t.city', $city);
-            }
-        }
+
+        $options = static function (string $column) use ($base) {
+            $values = array_column($base()->select("t.$column AS v")->distinct()->where("t.$column IS NOT NULL", null, false)->where("t.$column !=", '')->orderBy("t.$column")->get()->getResultArray(), 'v');
+
+            return array_combine($values, $values);
+        };
+
         return view('admin/parties/index', [
-            'title' => $c['title'], 'type' => $type, 'c' => $c, 'status' => $status, 'city' => $city,
-            'rows'  => $q->orderBy('t.id', 'DESC')->get()->getResultArray(),
+            'title' => $c['title'], 'type' => $type, 'c' => $c, 'city' => $city, 'list' => $list,
+            'rows'  => $list->rows($q, $default, 't.id'),
+            'cities'      => $options('city'),
+            'specialties' => $type === 'doctors' ? $options('specialty') : [],
+            'requesters'  => array_column($base()->select('u.id, u.name')->distinct()->where('u.id IS NOT NULL', null, false)->orderBy('u.name')->get()->getResultArray(), 'name', 'id'),
         ]);
+    }
+
+    /** Every field of the form, so the file is a complete copy of the record. */
+    private function export(ListTable $list, string $type, array $rows)
+    {
+        $fields = PartySpec::fields($type);
+        $header = array_merge(array_column($fields, 1), ['Latitude', 'Longitude', 'Status', 'Requested by', 'Added on']);
+        $data   = array_map(static function (array $r) use ($fields) {
+            $row = [];
+            foreach ($fields as $field) {
+                $row[] = $field[0] === 'chemist_id' ? ($r['chemist_name'] ?? '') : ($r[$field[0]] ?? '');
+            }
+
+            return array_merge($row, [$r['lat'], $r['lng'], ucwords(str_replace('_', ' ', $r['status'])), $r['requester'], $r['created_at']]);
+        }, $rows);
+
+        return $list->csv($type, $header, $data);
     }
 
     public function form(string $type, ?int $id = null)

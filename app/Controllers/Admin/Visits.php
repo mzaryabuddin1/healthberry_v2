@@ -4,6 +4,7 @@ namespace App\Controllers\Admin;
 
 use App\Controllers\BaseController;
 use App\Libraries\Hb;
+use App\Libraries\ListTable;
 
 class Visits extends BaseController
 {
@@ -33,11 +34,15 @@ class Visits extends BaseController
     public function index()
     {
         self::markMissed();
-        $me  = current_user();
-        $db  = db_connect();
-        $ids = Hb::scopeUserIds($me);
+        $me   = current_user();
+        $ids  = Hb::scopeUserIds($me);
+        $list = new ListTable('admin/visits', ['q', 'from', 'to', 'user', 'status', 'type', 'exception'], [
+            'date' => 'v.visit_date', 'user' => 'u.name', 'target' => 'COALESCE(d.name, c.shop_name)',
+            'window' => 'v.window_start', 'status' => 'v.status', 'checkin' => 'v.checkin_at',
+        ], ['date', 'checkin']);
+        $f = $list->f;
 
-        $q = $db->table('visits v')
+        $q = db_connect()->table('visits v')
             ->select('v.*, u.name AS user_name, d.name AS doctor_name, c.shop_name AS chemist_name')
             ->join('users u', 'u.id = v.assigned_to', 'left')
             ->join('doctors d', 'd.id = v.doctor_id', 'left')
@@ -45,19 +50,36 @@ class Visits extends BaseController
         if ($ids !== null) {
             $q->whereIn('v.assigned_to', $ids);
         }
-        $g = $this->request->getGet();
-        if (! empty($g['status']))   $q->where('v.status', $g['status']);
-        if (! empty($g['user']))     $q->where('v.assigned_to', (int) $g['user']);
-        if (! empty($g['from']))     $q->where('v.visit_date >=', $g['from']);
-        if (! empty($g['to']))       $q->where('v.visit_date <=', $g['to']);
-        if (! empty($g['exception'])) $q->where('v.exception_status', 'pending');
-        if (empty($g['from']) && empty($g['to']) && empty($g['status']) && empty($g['exception'])) {
+        if ($f['q'] !== '') {
+            $q->groupStart()->like('d.name', $f['q'])->orLike('c.shop_name', $f['q'])->groupEnd();
+        }
+        if ($f['status'] !== '')    $q->where('v.status', $f['status']);
+        if ($f['user'] !== '')      $q->where('v.assigned_to', (int) $f['user']);
+        if ($f['type'] !== '')      $q->where('v.target_type', $f['type']);
+        if ($f['from'] !== '')      $q->where('v.visit_date >=', $f['from']);
+        if ($f['to'] !== '')        $q->where('v.visit_date <=', $f['to']);
+        if ($f['exception'] !== '') $q->where('v.exception_status', 'pending');
+        // Without a date, status or exception filter, older visits are left out.
+        $recent = $f['from'] === '' && $f['to'] === '' && $f['status'] === '' && $f['exception'] === '';
+        if ($recent) {
             $q->where('v.visit_date >=', date('Y-m-d', strtotime('-7 days')));
+        }
+        $default = static fn ($q) => $q->orderBy('v.visit_date', 'DESC')->orderBy('v.window_start');
+
+        if ($list->wantsCsv()) {
+            $header = ['Date', 'User', 'Type', 'Doctor / Chemist', 'Window start', 'Window end', 'Status', 'Self planned', 'With manager', 'Checked in', 'Distance (m)', 'GPS exception', 'Exception reason', 'Reject reason', 'Result', 'Notes'];
+
+            return $list->csv('visits', $header, array_map(static fn ($r) => [
+                $r['visit_date'], $r['user_name'], ucfirst($r['target_type']), $r['doctor_name'] ?? $r['chemist_name'],
+                substr((string) $r['window_start'], 0, 5), substr((string) $r['window_end'], 0, 5), ucwords(str_replace('_', ' ', $r['status'])),
+                $r['is_self_plan'] ? 'Yes' : 'No', $r['with_manager'] ? 'Yes' : 'No', $r['checkin_at'], $r['distance_m'],
+                $r['exception_status'] === 'none' ? '' : ucfirst($r['exception_status']), $r['exception_reason'], $r['reject_reason'], $r['result'], $r['notes'],
+            ], $list->all($q, $default, 'v.id')));
         }
 
         return view('admin/visits/index', [
-            'title' => 'Visits', 'rows' => $q->orderBy('v.visit_date', 'DESC')->orderBy('v.window_start')->limit(300)->get()->getResultArray(),
-            'users' => $this->assignees(), 'g' => $g, 'me' => $me,
+            'title' => 'Visits', 'list' => $list, 'rows' => $list->rows($q, $default, 'v.id'),
+            'users' => array_column($this->assignees(), 'name', 'id'), 'recent' => $recent, 'me' => $me,
         ]);
     }
 

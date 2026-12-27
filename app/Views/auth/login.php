@@ -8,6 +8,18 @@
   <link rel="icon" type="image/png" href="<?= base_url('assets/icons/favicon.png') ?>">
   <link rel="apple-touch-icon" href="<?= base_url('assets/icons/apple-touch-icon.png') ?>">
   <title>Sign in | Healthberry Track</title>
+  <!-- Link preview (WhatsApp, Facebook, etc.). Every signed-out link lands here. -->
+  <meta name="description" content="Field visits, doctors, invoices, targets and gifts for Health Berry field teams.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Healthberry Track">
+  <meta property="og:title" content="Healthberry Track">
+  <meta property="og:description" content="Field visits, doctors, invoices, targets and gifts for Health Berry field teams.">
+  <meta property="og:url" content="<?= site_url('login') ?>">
+  <meta property="og:image" content="<?= base_url('assets/images/og-image.jpg') ?>">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="<?= base_url('assets/css/theme.css') ?>">
   <link rel="stylesheet" href="<?= base_url('assets/css/brand.css') ?>">
   <link rel="stylesheet" href="<?= asset_v('assets/css/app.css') ?>">
