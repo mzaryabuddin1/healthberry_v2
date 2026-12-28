@@ -218,7 +218,8 @@
       }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 });
     });
   }
-  function working(text) { if (window.Swal) Swal.fire({ title: text, allowOutsideClick: false, showConfirmButton: false, didOpen: function () { Swal.showLoading(); } }); }
+  // willOpen runs at once. didOpen runs later, and a quick GPS fix would put the spinner on the next popup instead.
+  function working(text) { if (window.Swal) Swal.fire({ title: text, allowOutsideClick: false, showConfirmButton: false, willOpen: function () { Swal.showLoading(); } }); }
   function done() { if (window.Swal && Swal.isVisible()) Swal.close(); }
 
   // =====================================================  PAGE: visits
