@@ -37,7 +37,8 @@
       <td><?= status_badge($r['status']) ?><?php if ($r['with_manager']): ?> <span class="hb-badge hb-badge-ink">With manager</span><?php endif; ?><?php if ($r['exception_status'] === 'pending'): ?> <span class="hb-badge hb-badge-warning">GPS exception</span><?php endif; ?>
         <?php if ($r['reject_reason']): ?><div class="hb-error"><?= esc($r['reject_reason']) ?></div><?php endif; ?></td>
       <td><?php if ($r['checkin_at']): ?><?= esc(date('d M H:i', strtotime($r['checkin_at']))) ?><div class="hb-sub"><?= round((float) $r['distance_m']) ?> m away</div>
-        <?php foreach (['photo_nameplate', 'photo_clinic'] as $ph): if ($r[$ph]): ?><a target="_blank" href="<?= base_url($r[$ph]) ?>" style="color:var(--hb-primary);font-size:12px"><?= $ph === 'photo_nameplate' ? 'Nameplate' : 'Clinic' ?></a> <?php endif; endforeach; ?>
+        <?php $pics = array_filter(['Nameplate' => $r['photo_nameplate'], 'Visit' => $r['photo_clinic']]); ?>
+        <?php if ($pics): ?><div style="margin-top:6px"><?php foreach ($pics as $label => $pic): ?><a href="<?= base_url($pic) ?>" target="_blank" rel="noopener" title="<?= $label ?> photo"><img src="<?= base_url($pic) ?>" alt="<?= $label ?> photo" class="hb-thumb" loading="lazy"></a> <?php endforeach; ?></div><?php endif; ?>
         <?php else: ?>-<?php endif; ?>
         <?php if ($r['exception_reason']): ?><div class="hb-sub">Reason: <?= esc($r['exception_reason']) ?></div><?php endif; ?></td>
       <td><div class="hb-actions">
