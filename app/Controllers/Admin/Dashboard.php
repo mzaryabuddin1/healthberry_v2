@@ -105,6 +105,7 @@ class Dashboard extends BaseController
         $people = $scope($db->table('users')->select('id, role')->whereIn('role', ['field_user', 'manager'])->where('is_active', 1), 'id')->get()->getResultArray();
         $all    = array_map('intval', array_column($people, 'id'));
         $reps   = array_map('intval', array_column(array_filter($people, static fn ($u) => $u['role'] === 'field_user'), 'id'));
+        $repsTotal = $scope($db->table('users')->where('role', 'field_user'), 'id')->countAllResults();
 
         $called = $scope($db->table('visits')->select('assigned_to, doctor_id')->distinct()->where('visit_date', $today)->where('target_type', 'doctor')->whereIn('status', ['checked_in', 'completed']), 'assigned_to')->get()->getResultArray();
         $sales  = $scope($db->table('invoices')->selectSum('total', 'amt')->where('status', 'approved')->where('approved_at >=', date('Y-m-01 00:00:00')), 'field_user_id')->get()->getRowArray();
@@ -120,6 +121,7 @@ class Dashboard extends BaseController
             'call_target' => $callTarget,
             'team_calls'  => count(array_filter($called, static fn ($c) => in_array((int) $c['assigned_to'], $all, true))),
             'reps'     => count($reps),
+            'reps_total' => $repsTotal,
             'reps_out' => count(array_intersect($reps, array_map('intval', array_column($called, 'assigned_to')))),
             'calls'    => count($called),
             'planned'  => $scope($db->table('visits')->where('visit_date', $today)->where('target_type', 'doctor')->whereIn('status', ['planned', 'checked_in', 'completed', 'missed']), 'assigned_to')->countAllResults(),

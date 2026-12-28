@@ -9,7 +9,7 @@
   <?= csrf_field() ?>
   <div class="hb-form-note"><span class="req">*</span> Required fields</div>
   <?= view('partials/party_fields', ['fields' => $fields, 'c' => $c, 'ui' => 'hb', 'row' => $row ?? null]) ?>
-  <p class="hb-sub" style="margin-top:14px">Manager entries go to Super Admin for final approval. Only active records can be used in visits and invoices.</p>
+  <p class="hb-sub" style="margin-top:14px"><?= $type === 'doctors' ? 'A doctor added by a manager is active immediately. A doctor added by a field user is reviewed by the manager, then Super Admin. Only active records can be used in visits and invoices.' : 'Manager entries go to Super Admin for final approval. Only active records can be used in visits and invoices.' ?></p>
   <div class="hb-actions"><button class="hb-btn hb-btn-primary" type="submit"><?= $id ? 'Update' : 'Save' ?> <?= esc($c['label']) ?></button><a class="hb-btn hb-btn-outline" href="<?= site_url('admin/' . $type) ?>">Cancel</a></div>
 </form>
 <?= $this->endSection() ?>

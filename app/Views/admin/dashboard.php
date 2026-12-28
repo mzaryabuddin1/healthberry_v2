@@ -23,10 +23,10 @@
 ?>
 <div class="hb-grid hb-grid-kpi" style="margin-bottom:16px">
   <div class="hb-card hb-kpi">
-    <?= info_tip('Field users whose account is active. The line below shows how many of them have made at least one doctor call today.') ?>
-    <div class="lbl">Active field reps</div>
-    <div class="num"><?= $kpi['reps'] ?></div>
-    <div class="sub"><?= $kpi['reps_out'] ?> made a call today</div>
+    <?= info_tip('Total field users, including inactive accounts. The line below shows how many of them are active, and how many active field users have made at least one doctor call today.') ?>
+    <div class="lbl">Field reps</div>
+    <div class="num"><?= $kpi['reps_total'] ?></div>
+    <div class="sub"><?= $kpi['reps'] ?> active · <?= $kpi['reps_out'] ?> made a call today</div>
   </div>
   <div class="hb-card hb-kpi">
     <?= info_tip("Doctors visited today (checked in or completed). The same doctor visited twice by the same person counts once. Chemist visits are not included.") ?>

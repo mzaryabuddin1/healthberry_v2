@@ -142,8 +142,8 @@ class PartySpec
     }
 
     /**
-     * New doctor / chemist requested from the field app. Field Users go to Manager review first;
-     * a Manager's own request goes straight to Super Admin.
+     * New doctor / chemist requested from the field app. Field Users go to Manager review first.
+     * A Manager's doctor is active at once. A Manager's chemist still goes to Super Admin.
      *
      * @param  array<string, mixed> $files uploaded photos keyed by field name
      * @return array{ok: bool, message: string}
@@ -168,19 +168,27 @@ class PartySpec
 
         $dup = $db->table($c['table'])->select($name . ' AS n, area')->like($name, (string) $row[$name])->where('area', $row['area'])->get()->getRowArray();
         $now = date('Y-m-d H:i:s');
+        $managerDoctor = $type === 'doctors' && $me['role'] === 'manager';
+        $status = $managerDoctor ? 'active' : ($me['role'] === 'manager' ? 'super_admin_review' : 'manager_review');
         $db->table($c['table'])->insert($row + [
-            'status' => $me['role'] === 'manager' ? 'super_admin_review' : 'manager_review',
-            'requested_by' => $me['id'], 'client_uid' => $clientUid, 'created_at' => $now, 'updated_at' => $now,
+            'status' => $status,
+            'requested_by' => $me['id'], 'manager_by' => $managerDoctor ? $me['id'] : null,
+            'approved_by' => $managerDoctor ? $me['id'] : null,
+            'client_uid' => $clientUid, 'created_at' => $now, 'updated_at' => $now,
         ]);
         $id = (int) $db->insertID();
         if ($type === 'doctors') {
             self::saveDoctorProducts($id, self::productIds($post));
         }
-        audit($type, $id, 'requested');
+        audit($type, $id, $managerDoctor ? 'created' : 'requested');
 
-        \App\Libraries\Notify::approversOf((int) $me['id'], 'New ' . strtolower($c['label']) . ' to review', $row[$name] . ' was added by ' . $me['name'] . '.', 'admin/' . $type . '?status=' . ($me['role'] === 'manager' ? 'super_admin_review' : 'manager_review'));
+        if (! $managerDoctor) {
+            \App\Libraries\Notify::approversOf((int) $me['id'], 'New ' . strtolower($c['label']) . ' to review', $row[$name] . ' was added by ' . $me['name'] . '.', 'admin/' . $type . '?status=' . ($me['role'] === 'manager' ? 'super_admin_review' : 'manager_review'));
+        }
 
-        $msg = $c['label'] . ' ' . $row[$name] . ' submitted for review.';
+        $msg = $managerDoctor
+            ? $c['label'] . ' ' . $row[$name] . ' added and active.'
+            : $c['label'] . ' ' . $row[$name] . ' submitted for review.';
         if ($dup) {
             $msg .= ' Similar entry already exists: ' . $dup['n'] . ' (' . $dup['area'] . ').';
         }

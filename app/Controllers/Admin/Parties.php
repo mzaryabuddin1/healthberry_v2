@@ -7,7 +7,7 @@ use App\Libraries\Hb;
 use App\Libraries\ListTable;
 use App\Libraries\PartySpec;
 
-/** Doctors and Chemists: separate lists, same approval flow (Field User -> Manager -> Super Admin -> Active). */
+/** Doctors and Chemists: separate lists. A manager's doctor is active at once. A field user's doctor waits for the manager, then Super Admin. */
 class Parties extends BaseController
 {
     public const CFG = [
@@ -168,11 +168,14 @@ class Parties extends BaseController
         // Duplicate hint: same name + area already exists
         $dup = $db->table($c['table'])->where($c['name'], $row[$c['name']])->where('area', $row['area'])->countAllResults();
 
+        // A manager's doctor needs no approval. Chemists added by a manager still wait for Super Admin.
+        $managerDoctor = $type === 'doctors' && $me['role'] === 'manager';
+        $activeNow = $me['role'] === 'super_admin' || $managerDoctor;
         $row += [
-            'status'       => $me['role'] === 'super_admin' ? 'active' : 'super_admin_review',
+            'status'       => $activeNow ? 'active' : 'super_admin_review',
             'requested_by' => $me['id'],
             'manager_by'   => $me['role'] === 'manager' ? $me['id'] : null,
-            'approved_by'  => $me['role'] === 'super_admin' ? $me['id'] : null,
+            'approved_by'  => $activeNow ? $me['id'] : null,
             'created_at'   => $now,
             'updated_at'   => $now,
         ];
@@ -182,7 +185,7 @@ class Parties extends BaseController
             PartySpec::saveDoctorProducts($newId, PartySpec::productIds($p));
         }
         audit($type, $newId, 'created');
-        if ($me['role'] === 'manager') {
+        if ($me['role'] === 'manager' && ! $managerDoctor) {
             \App\Libraries\Notify::role('super_admin', 'New ' . strtolower($c['label']) . ' to approve', $row[$c['name']] . ' was added by ' . $me['name'] . '.', 'admin/' . $type . '?status=super_admin_review');
         }
 
