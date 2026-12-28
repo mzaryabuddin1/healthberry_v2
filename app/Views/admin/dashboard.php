@@ -23,10 +23,19 @@
 ?>
 <div class="hb-grid hb-grid-kpi" style="margin-bottom:16px">
   <div class="hb-card hb-kpi">
-    <?= info_tip('Total field users, including inactive accounts. The line below shows how many of them are active, and how many active field users have made at least one doctor call today.') ?>
-    <div class="lbl">Field reps</div>
-    <div class="num"><?= $kpi['reps_total'] ?></div>
-    <div class="sub"><?= $kpi['reps'] ?> active · <?= $kpi['reps_out'] ?> made a call today</div>
+    <?= info_tip('Every user account, including admin, managers, field users and sales users. The line below splits that total by role.') ?>
+    <div class="lbl">Total users</div>
+    <div class="num"><?= $kpi['users_total'] ?></div>
+    <div class="sub"><?php
+      $roleBits = [];
+      foreach (['field_user' => 'field user', 'manager' => 'manager', 'super_admin' => 'admin', 'sales_user' => 'sales user'] as $roleKey => $label) {
+          $n = (int) ($kpi['roles'][$roleKey] ?? 0);
+          if ($n > 0) {
+              $roleBits[] = $n . ' ' . $label . ($n === 1 ? '' : 's');
+          }
+      }
+      echo esc(implode(' · ', $roleBits));
+    ?></div>
   </div>
   <div class="hb-card hb-kpi">
     <?= info_tip("Doctors visited today (checked in or completed). The same doctor visited twice by the same person counts once. Chemist visits are not included.") ?>
