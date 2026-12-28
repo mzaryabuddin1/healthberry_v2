@@ -160,6 +160,7 @@ class Parties extends BaseController
             $db->table($c['table'])->where('id', $id)->update($row + ['updated_at' => $now]);
             if ($type === 'doctors') {
                 PartySpec::saveDoctorProducts($id, PartySpec::productIds($p));
+                PartySpec::rememberDoctorSpecialities($row);
             }
             audit($type, $id, 'edited');
             return redirect()->to('/admin/' . $type)->with('success', $c['label'] . ' updated.');
@@ -183,6 +184,7 @@ class Parties extends BaseController
         $newId = (int) $db->insertID();
         if ($type === 'doctors') {
             PartySpec::saveDoctorProducts($newId, PartySpec::productIds($p));
+            PartySpec::rememberDoctorSpecialities($row);
         }
         audit($type, $newId, 'created');
         if ($me['role'] === 'manager' && ! $managerDoctor) {

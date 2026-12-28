@@ -27,8 +27,8 @@ class PartySpec
         if ($type === 'doctors') {
             return [
                 ['name', 'Doctor name', 'text', true],
-                ['specialty', 'Primary speciality', 'datalist', true, self::SPECIALITIES],
-                ['other_specialities', 'Other specialities', 'pills', false, self::SPECIALITIES],
+                ['specialty', 'Primary speciality', 'datalist', true, self::specialities()],
+                ['other_specialities', 'Other specialities', 'pills', false, self::specialities()],
                 ['qualification', 'Qualification (e.g. MBBS, FCPS)', 'text', false],
                 ['experience_years', 'Experience (years)', 'number', false, 79],
                 ['patients_per_day', 'No. of patients per day', 'number', false, 1000],
@@ -125,7 +125,186 @@ class PartySpec
             $v = is_string($v) ? trim($v) : $v;
             $row[$n] = ($v === '' || $v === null) ? null : $v;
         }
+        if ($type === 'doctors') {
+            if (is_string($row['specialty'] ?? null)) {
+                $row['specialty'] = self::canonicalSpeciality($row['specialty']);
+            }
+            if (is_string($row['other_specialities'] ?? null)) {
+                $tags = [];
+                foreach (explode(',', $row['other_specialities']) as $tag) {
+                    $tags[] = self::canonicalSpeciality($tag);
+                }
+                $row['other_specialities'] = self::cleanTags(implode(',', array_filter($tags))) ?: null;
+            }
+        }
         return $row;
+    }
+
+    /** Speciality suggestions for the doctor form, read from the JSON list. */
+    public static function specialities(): array
+    {
+        return self::loadSpecialities();
+    }
+
+    /** Add any new doctor speciality to the JSON list. Existing names are left as they are. */
+    public static function rememberDoctorSpecialities(array $row): void
+    {
+        $names = [];
+        if (! empty($row['specialty'])) {
+            $names[] = (string) $row['specialty'];
+        }
+        foreach (explode(',', (string) ($row['other_specialities'] ?? '')) as $tag) {
+            $names[] = $tag;
+        }
+        self::addSpecialities($names);
+    }
+
+    /** Use the spelling already stored in the JSON list when the typed name only differs by case. */
+    public static function canonicalSpeciality(string $name): ?string
+    {
+        $name = self::cleanSpeciality($name);
+        if ($name === '') {
+            return null;
+        }
+        $key = mb_strtolower($name);
+        foreach (self::loadSpecialities() as $known) {
+            if (mb_strtolower($known) === $key) {
+                return $known;
+            }
+        }
+
+        return $name;
+    }
+
+    private static function specialityFile(): string
+    {
+        return rtrim(WRITEPATH, '\\/') . DIRECTORY_SEPARATOR . 'specialities.json';
+    }
+
+    private static function starterSpecialities(): array
+    {
+        $path = APPPATH . 'Data' . DIRECTORY_SEPARATOR . 'specialities.json';
+        $raw  = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
+
+        return self::uniqueSpecialities(is_array($raw) ? $raw : self::SPECIALITIES);
+    }
+
+    /** @return list<string> */
+    private static function loadSpecialities(): array
+    {
+        $file = self::specialityFile();
+        if (! is_file($file)) {
+            self::writeSpecialities($file, self::seedSpecialities());
+        }
+        $raw = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+
+        return self::uniqueSpecialities(is_array($raw) ? $raw : self::starterSpecialities());
+    }
+
+    /** Starter list, plus specialities already saved on doctors, so old names still appear. */
+    private static function seedSpecialities(): array
+    {
+        $list = self::starterSpecialities();
+        try {
+            $rows = db_connect()->table('doctors')->select('specialty, other_specialities')->get()->getResultArray();
+        } catch (\Throwable $e) {
+            return $list;
+        }
+        foreach ($rows as $row) {
+            $list[] = (string) ($row['specialty'] ?? '');
+            foreach (explode(',', (string) ($row['other_specialities'] ?? '')) as $tag) {
+                $list[] = $tag;
+            }
+        }
+
+        return self::uniqueSpecialities($list);
+    }
+
+    /** @param list<string> $names */
+    private static function addSpecialities(array $names): void
+    {
+        $file = self::specialityFile();
+        $dir  = dirname($file);
+        if (! is_dir($dir) && ! mkdir($dir, 0775, true) && ! is_dir($dir)) {
+            log_message('error', 'Speciality folder could not be created.');
+            return;
+        }
+
+        $fh = fopen($file, 'c+');
+        if ($fh === false) {
+            log_message('error', 'Speciality file could not be opened.');
+            return;
+        }
+        try {
+            if (! flock($fh, LOCK_EX)) {
+                log_message('error', 'Speciality file could not be locked.');
+                return;
+            }
+            $raw  = stream_get_contents($fh);
+            $list = self::uniqueSpecialities(is_string($raw) && $raw !== '' ? (json_decode($raw, true) ?: []) : self::seedSpecialities());
+            $seen = [];
+            foreach ($list as $known) {
+                $seen[mb_strtolower($known)] = true;
+            }
+            $changed = $raw === '' || $raw === false;
+            foreach ($names as $name) {
+                $name = self::cleanSpeciality((string) $name);
+                $key  = mb_strtolower($name);
+                if ($name === '' || isset($seen[$key])) {
+                    continue;
+                }
+                $list[] = $name;
+                $seen[$key] = true;
+                $changed = true;
+            }
+            if ($changed) {
+                $json = json_encode(array_values($list), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n";
+                ftruncate($fh, 0);
+                rewind($fh);
+                fwrite($fh, $json);
+                fflush($fh);
+            }
+        } finally {
+            flock($fh, LOCK_UN);
+            fclose($fh);
+        }
+    }
+
+    /** @param list<string> $list */
+    private static function writeSpecialities(string $file, array $list): void
+    {
+        $json = json_encode(array_values($list), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n";
+        if (@file_put_contents($file, $json, LOCK_EX) === false) {
+            log_message('error', 'Speciality file could not be saved.');
+        }
+    }
+
+    private static function cleanSpeciality(string $name): string
+    {
+        $name = trim((string) preg_replace('/\s+/', ' ', $name));
+
+        return mb_substr($name, 0, 120);
+    }
+
+    /** @param list<mixed> $names @return list<string> */
+    private static function uniqueSpecialities(array $names): array
+    {
+        $seen = [];
+        $out  = [];
+        foreach ($names as $name) {
+            if (! is_string($name) && ! is_numeric($name)) {
+                continue;
+            }
+            $name = self::cleanSpeciality((string) $name);
+            $key  = mb_strtolower($name);
+            if ($name === '' || isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = $name;
+            $out[] = $name;
+        }
+
+        return $out;
     }
 
     /** "a, b ,A" => "a,b" (trimmed, de-duplicated, max 255 chars). */
@@ -179,6 +358,7 @@ class PartySpec
         $id = (int) $db->insertID();
         if ($type === 'doctors') {
             self::saveDoctorProducts($id, self::productIds($post));
+            self::rememberDoctorSpecialities($row);
         }
         audit($type, $id, $managerDoctor ? 'created' : 'requested');
 

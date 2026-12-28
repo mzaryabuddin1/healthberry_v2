@@ -63,6 +63,9 @@ Vagrantfile
 /writable/debugbar/*
 !/writable/debugbar/index.html
 
+# Live speciality list grows when a doctor is added. The starter list is app/Data/specialities.json.
+/writable/specialities.json
+
 php_errors.log
 
 #-------------------------
