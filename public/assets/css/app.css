@@ -278,6 +278,11 @@ form.hb-touched .hbf-field input:invalid, form.hb-touched .hbf-field select:inva
 .hb-pill button { border:0; background:rgba(23,112,59,.14); color:#17703b; width:20px; height:20px; border-radius:50%; line-height:1; font-size:15px; cursor:pointer; padding:0; display:inline-flex; align-items:center; justify-content:center; }
 .hb-pill button:hover { background:#d94c4c; color:#fff; }
 .hb-pills .hb-pills-input, .hbf-field .hb-pills .hb-pills-input { border:0 !important; box-shadow:none !important; outline:none; flex:1; min-width:140px; min-height:30px !important; padding:2px 4px !important; background:transparent; font-size:15px; width:auto; }
+.hb-suggest, .hb-pills[data-suggest] { position:relative; }
+.hb-suggest-input { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23777' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 14px center; padding-right:38px !important; }
+.hb-suggest-list { position:absolute; z-index:40; left:0; right:0; top:calc(100% + 4px); max-height:240px; overflow-y:auto; background:#fff; border:1px solid #d9e2dc; border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+.hb-suggest-opt { padding:10px 14px; font-size:15px; font-weight:600; cursor:pointer; background:#fff; }
+.hb-suggest-opt:hover, .hb-suggest-opt.act { background:#e8f5ed; }
 
 /* selectable chips (products, team members, doctors) */
 .hb-chips-pick { display:flex; flex-wrap:wrap; gap:8px; }

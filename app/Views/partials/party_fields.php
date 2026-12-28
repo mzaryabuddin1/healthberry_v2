@@ -26,10 +26,11 @@ $photoRequired = $mob;   // on site: camera photos are mandatory for Field Users
           <?php endforeach; ?>
         </div>
       <?php elseif ($type === 'pills'): $tags = array_filter(array_map('trim', explode(',', (string) $val($name)))); ?>
-        <div class="hb-pills" data-pills>
-          <div class="hb-pills-box"><?php foreach ($tags as $t): ?><span class="hb-pill"><?= esc($t) ?><button type="button" aria-label="Remove">&times;</button></span><?php endforeach; ?><input id="f_<?= $name ?>" type="text" class="hb-pills-input" list="dl_<?= $name ?>" placeholder="Type and press comma or Enter" autocomplete="off"></div>
+        <div class="hb-pills" data-pills data-suggest>
+          <div class="hb-pills-box"><?php foreach ($tags as $t): ?><span class="hb-pill"><?= esc($t) ?><button type="button" aria-label="Remove">&times;</button></span><?php endforeach; ?><input id="f_<?= $name ?>" type="text" class="hb-pills-input" data-suggest-input placeholder="Type and press comma or Enter" autocomplete="off"></div>
           <input type="hidden" name="<?= $name ?>" value="<?= esc(implode(',', $tags)) ?>">
-          <datalist id="dl_<?= $name ?>"><?php foreach ($opts as $o): ?><option value="<?= esc($o) ?>"><?php endforeach; ?></datalist>
+          <datalist id="dl_<?= $name ?>" hidden><?php foreach ($opts as $o): ?><option value="<?= esc($o) ?>"><?php endforeach; ?></datalist>
+          <div class="hb-suggest-list" hidden></div>
         </div>
       <?php elseif ($type === 'city'): $cur = (string) $val($name); $found = false; ?>
         <select class="<?= $ui ?>-select" id="f_<?= $name ?>" name="<?= $name ?>" data-search <?= $required ? 'required' : '' ?>>
@@ -45,8 +46,11 @@ $photoRequired = $mob;   // on site: camera photos are mandatory for Field Users
           <?php foreach ($list as $ch): ?><option value="<?= $ch['id'] ?>" <?= (string) $ch['id'] === $cur ? 'selected' : '' ?>><?= esc($ch['shop_name']) ?><?= $ch['area'] ? ' - ' . esc($ch['area']) : '' ?></option><?php endforeach; ?>
         </select>
       <?php elseif ($type === 'datalist'): ?>
-        <input class="<?= $ui ?>-input" id="f_<?= $name ?>" name="<?= $name ?>" list="dl_<?= $name ?>" value="<?= esc($val($name)) ?>" <?= $required ? 'required' : '' ?> autocomplete="off" placeholder="Select or type">
-        <datalist id="dl_<?= $name ?>"><?php foreach ($opts as $o): ?><option value="<?= esc($o) ?>"><?php endforeach; ?></datalist>
+        <div class="hb-suggest" data-suggest>
+          <input class="<?= $ui ?>-input hb-suggest-input" id="f_<?= $name ?>" name="<?= $name ?>" data-suggest-input value="<?= esc($val($name)) ?>" <?= $required ? 'required' : '' ?> autocomplete="off" placeholder="Select or type">
+          <datalist id="dl_<?= $name ?>" hidden><?php foreach ($opts as $o): ?><option value="<?= esc($o) ?>"><?php endforeach; ?></datalist>
+          <div class="hb-suggest-list" hidden></div>
+        </div>
       <?php else: ?>
         <input class="<?= $ui ?>-input" id="f_<?= $name ?>" name="<?= $name ?>" type="<?= $type === 'tel' ? 'tel' : $type ?>"
           value="<?= esc($type === 'time' ? substr((string) $val($name), 0, 5) : $val($name)) ?>" <?= $required ? 'required' : '' ?>
@@ -131,6 +135,72 @@ $photoRequired = $mob;   // on site: camera photos are mandatory for Field Users
     input.addEventListener('change', function () { add(input.value); });
     input.addEventListener('blur', function () { add(input.value); });
     sync();
+  });
+  document.querySelectorAll('[data-suggest]').forEach(function (w) {
+    var input = w.querySelector('[data-suggest-input]'), list = w.querySelector('.hb-suggest-list'), src = w.querySelector('datalist');
+    if (!input || !list || !src) return;
+    var active = -1;
+    function taken() {
+      return Array.prototype.map.call(w.querySelectorAll('.hb-pill'), function (p) { return p.firstChild.textContent.toLowerCase(); });
+    }
+    function options(q) {
+      q = (q || '').toLowerCase().trim();
+      var used = taken(), out = [];
+      Array.prototype.forEach.call(src.querySelectorAll('option'), function (o) {
+        var name = o.value;
+        if (!name || used.indexOf(name.toLowerCase()) > -1) return;
+        if (q && name.toLowerCase().indexOf(q) < 0) return;
+        out.push(name);
+      });
+      return out;
+    }
+    function render() {
+      var names = options(input.value);
+      list.innerHTML = '';
+      active = -1;
+      names.forEach(function (name) {
+        var d = document.createElement('div');
+        d.className = 'hb-suggest-opt';
+        d.textContent = name;
+        list.appendChild(d);
+      });
+      list.hidden = names.length === 0;
+    }
+    function close() { list.hidden = true; active = -1; }
+    function pick(name) {
+      input.value = name;
+      if (w.hasAttribute('data-pills')) input.dispatchEvent(new Event('change'));
+      else {
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      close();
+    }
+    function mark(i) {
+      var opts = list.querySelectorAll('.hb-suggest-opt');
+      if (!opts.length) return;
+      active = (i + opts.length) % opts.length;
+      Array.prototype.forEach.call(opts, function (el, k) { el.classList.toggle('act', k === active); });
+      opts[active].scrollIntoView({ block: 'nearest' });
+    }
+    input.addEventListener('focus', render);
+    input.addEventListener('input', render);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (list.hidden) render(); mark(active + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); mark(active - 1); }
+      else if (e.key === 'Enter' && !list.hidden && active >= 0) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        pick(list.querySelectorAll('.hb-suggest-opt')[active].textContent);
+      } else if (e.key === 'Escape') close();
+    }, true);
+    list.addEventListener('pointerdown', function (e) {
+      var opt = e.target.closest('.hb-suggest-opt');
+      if (!opt) return;
+      e.preventDefault();
+      pick(opt.textContent);
+    });
+    input.addEventListener('blur', function () { setTimeout(close, 120); });
   });
   var pf = document.getElementById('prod_filter');
   if (pf) pf.addEventListener('input', function () {
