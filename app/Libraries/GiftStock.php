@@ -224,7 +224,7 @@ class GiftStock
             return [];
         }
         $q = self::db()->table('gift_stock_moves m')
-            ->select('m.*, i.name AS item_name, u.name AS user_name, d.name AS doctor_name, d.area AS doctor_area')
+            ->select('m.*, i.name AS item_name, u.name AS user_name, d.name AS doctor_name, d.city AS doctor_city, d.area AS doctor_area')
             ->join('gift_items i', 'i.id = m.gift_item_id')
             ->join('users u', 'u.id = m.field_user_id', 'left')
             ->join('doctors d', 'd.id = m.doctor_id', 'left')

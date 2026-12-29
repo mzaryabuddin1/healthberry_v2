@@ -4,22 +4,22 @@
   <a class="<?= $type === 'doctors' ? 'on' : '' ?>" href="<?= site_url('field/doctors') ?>">Doctors</a>
   <a class="<?= $type === 'chemists' ? 'on' : '' ?>" href="<?= site_url('field/chemists') ?>">Chemists</a>
 </div>
-<p class="hbf-muted" style="margin-top:-6px"><?php if ($me['role'] === 'manager'): ?>Requests from your team are listed here, including other cities. <?php endif; ?><?php if ($city === ''): ?>Your account has no city, so this list only shows records you requested.<?php elseif ($type === 'doctors'): ?>Your city is <?= esc($city) ?>. Nearest first. Plan a visit, or call a doctor today.<?php else: ?>Your city is <?= esc($city) ?>. Nearest first.<?php endif; ?></p>
+<p class="hbf-muted" style="margin-top:-6px"><?php if ($me['role'] === 'manager'): ?>Requests from your team are listed here, including other cities. <?php endif; ?><?php if ($me['role'] === 'field_user' && $type === 'doctors'): ?>Nearest first. Plan a visit, or call a doctor today.<?php elseif ($city === ''): ?>Your account has no city, so this list only shows records you requested.<?php elseif ($type === 'doctors'): ?>Your city is <?= esc($city) ?>. Nearest first. Plan a visit, or call a doctor today.<?php else: ?>Your city is <?= esc($city) ?>. Nearest first.<?php endif; ?></p>
 <p class="hbf-muted" id="nearNote" style="margin-top:-6px">Allow location to sort by distance.</p>
 <?php if ($type === 'doctors'): ?><a class="hbf-btn alt" style="margin-bottom:12px" href="<?= site_url('field/plan') ?>"><?= icon('calendar', 18) ?> Plan my visits</a><?php endif; ?>
 <div id="hbfRoot" data-type="<?= esc($type) ?>"></div>
 <div id="nearList">
 <?php foreach ($rows as $r): ?>
   <div class="hbf-card" data-lat="<?= esc($r['lat'] ?? '', 'attr') ?>" data-lng="<?= esc($r['lng'] ?? '', 'attr') ?>">
-    <div class="hbf-row"><h3><?= esc($r[$c['name']]) ?></h3><?= status_badge($r['status']) ?></div>
-    <div class="hbf-muted"><?= esc($r['specialty'] ?? $r['owner_name'] ?? '') ?> · <?= esc($r['area']) ?><?= ! empty($r['city']) ? ' · ' . esc($r['city']) : '' ?></div>
+    <div class="hbf-row"><h3><?= esc($type === 'doctors' ? doctor_label($r['name'], $r['city'] ?? '') : $r[$c['name']]) ?></h3><?= status_badge($r['status']) ?></div>
+    <div class="hbf-muted"><?= esc($r['specialty'] ?? $r['owner_name'] ?? '') ?> · <?= esc($r['area']) ?><?= $type !== 'doctors' && ! empty($r['city']) ? ' · ' . esc($r['city']) : '' ?></div>
     <div class="hbf-muted near-dist"><?= ($r['lat'] !== null && $r['lat'] !== '' && $r['lng'] !== null && $r['lng'] !== '') ? 'Distance: waiting for location' : 'Location not set' ?></div>
     <?php $t = []; foreach ([['morning_from', 'morning_to'], ['evening_from', 'evening_to'], ['open_from', 'open_to']] as [$a, $b]) { if (! empty($r[$a])) { $t[] = substr($r[$a], 0, 5) . '-' . substr((string) $r[$b], 0, 5); } } ?>
     <?php if ($t): ?><div class="hbf-muted"><?= esc(($r['clinic_days'] ?? $r['open_days'] ?? '') . ' · ' . implode(' / ', $t)) ?></div><?php endif; ?>
     <?php if (isset($r['patients_per_day'])): ?><div class="hbf-muted"><?= (int) $r['patients_per_day'] ?> patients/day</div><?php endif; ?>
     <?php if ($r['return_reason'] && in_array($r['status'], ['returned', 'rejected'], true)): ?>
       <div class="hbf-flash error" style="margin:8px 0 0">Reason: <?= esc($r['return_reason']) ?></div><?php endif; ?>
-    <?php if ($type === 'doctors' && $r['status'] === 'active' && $city !== '' && strcasecmp((string) $r['city'], $city) === 0): ?>
+    <?php if ($type === 'doctors' && $r['status'] === 'active' && ($me['role'] === 'field_user' || ($city !== '' && strcasecmp((string) $r['city'], $city) === 0))): ?>
       <div class="hbf-actions" style="margin-top:10px">
         <a class="hbf-btn alt sm" href="<?= site_url('field/plan?doctor=' . $r['id']) ?>"><?= icon('calendar', 16) ?> Plan visit</a>
         <form method="post" action="<?= site_url('field/doctors/' . $r['id'] . '/call') ?>"><?= csrf_field() ?>

@@ -13,7 +13,7 @@
 
   <div class="hb-chips-pick" id="docs" style="max-height:340px;overflow:auto">
     <?php foreach ($doctors as $d): ?>
-      <label class="hb-chip-opt wide" data-n="<?= esc(mb_strtolower($d['name'] . ' ' . $d['area'])) ?>"><input type="checkbox" name="doctor_ids[]" value="<?= $d['id'] ?>"><span><?= esc($d['name']) ?><small><?= esc($d['area'] ?: $d['clinic_name']) ?></small></span></label>
+      <label class="hb-chip-opt wide" data-n="<?= esc(mb_strtolower($d['name'] . ' ' . ($d['city'] ?? '') . ' ' . $d['area'])) ?>"><input type="checkbox" name="doctor_ids[]" value="<?= $d['id'] ?>"><span><?= esc(doctor_label($d['name'], $d['city'] ?? '')) ?><small><?= esc($d['area'] ?: $d['clinic_name']) ?></small></span></label>
     <?php endforeach; ?>
     <?php if (! $doctors): ?><div class="hbf-muted">No active doctors in <?= esc($city) ?>.</div><?php endif; ?>
   </div>

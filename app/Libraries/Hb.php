@@ -53,7 +53,13 @@ class Hb
 
     public static function cityDoctors(string $city): array
     {
-        return $city === '' ? [] : self::db()->table('doctors d')->select('d.id, d.name, d.specialty, d.area, d.clinic_name, d.lat, d.lng, c.shop_name AS chemist_name')->join('chemists c', 'c.id = d.chemist_id', 'left')->where('d.status', 'active')->where('d.city', $city)->orderBy('d.name')->get()->getResultArray();
+        return $city === '' ? [] : self::db()->table('doctors d')->select('d.id, d.name, d.specialty, d.area, d.city, d.clinic_name, d.lat, d.lng, c.shop_name AS chemist_name')->join('chemists c', 'c.id = d.chemist_id', 'left')->where('d.status', 'active')->where('d.city', $city)->orderBy('d.name')->get()->getResultArray();
+    }
+
+    /** Every active doctor, for a field user who is not limited to one city. */
+    public static function activeDoctors(): array
+    {
+        return self::db()->table('doctors d')->select('d.id, d.name, d.specialty, d.area, d.city, d.clinic_name, d.lat, d.lng, c.shop_name AS chemist_name')->join('chemists c', 'c.id = d.chemist_id', 'left')->where('d.status', 'active')->orderBy('d.name')->get()->getResultArray();
     }
 
     /** Valid calls for the day: unique doctors with a valid (checked-in/completed) visit. Chemist and repeat calls are ignored. */

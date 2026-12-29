@@ -54,6 +54,13 @@
 .hb-filters { display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
 .hb-filters .hb-field { margin: 0; }
 .hb-actions { display:flex; gap:6px; flex-wrap: wrap; }
+.hb-actmenu { display:inline-block; }
+.hb-actmenu-list { position:fixed; z-index:80; min-width:160px; background:#fff; border:1px solid rgb(var(--surface-line)); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.12); padding:6px; display:flex; flex-direction:column; gap:2px; }
+.hb-actmenu-list[hidden] { display:none; }
+.hb-actmenu-list a, .hb-actmenu-list button { display:flex; width:100%; justify-content:flex-start; align-items:center; height:34px; padding:0 10px; border:0; background:transparent; border-radius:8px; font:inherit; font-size:13px; font-weight:600; color:rgb(var(--ink-700)); cursor:pointer; text-decoration:none; }
+.hb-actmenu-list a:hover, .hb-actmenu-list button:hover { background:rgb(var(--surface-muted)); }
+.hb-actmenu-list form { margin:0; }
+.hb-actmenu-list .is-danger { color:#b02020; }
 .hb-progress { height: 8px; background: rgb(var(--surface-muted)); border-radius: 99px; overflow: hidden; }
 .hb-progress > span { display:block; height:100%; background: linear-gradient(90deg, var(--hb-leaf), var(--hb-primary)); border-radius: 99px; }
 

@@ -1,6 +1,6 @@
 <?= $this->extend('layouts/field') ?>
 <?= $this->section('content') ?>
-<?php if ($city === ''): ?>
+<?php if ($city === '' && $me['role'] !== 'field_user'): ?>
   <div class="hbf-card" style="text-align:center">
     <a class="hbf-btn danger sm" style="display:inline-flex;border-radius:99px;height:32px;font-size:13px" href="<?= site_url('field/doctors/new') ?>"><?= icon('plus', 15) ?> Add doctor</a>
   </div>
@@ -16,15 +16,17 @@
     <button type="button" class="hbf-btn alt" id="filterBtn" style="width:48px;height:48px;flex:none" aria-label="Filter" aria-expanded="false" aria-controls="filterBox"><?= icon('filter', 20) ?></button>
   </div>
   <div id="filterBox" hidden>
+    <?php if ($cities): ?>
     <div class="hbf-field"><label for="citySel">City</label>
       <select id="citySel"><?php foreach ($cities as $c): ?><option value="<?= esc($c, 'attr') ?>" <?= $c === $city ? 'selected' : '' ?>><?= esc($c) ?></option><?php endforeach; ?></select></div>
+    <?php endif; ?>
     <button type="button" class="hbf-btn" id="applyBtn" style="margin-bottom:12px">Apply</button>
   </div>
-  <div class="hb-sub" style="margin-bottom:6px"><span id="cnt">0</span> selected &middot; <?= esc($city) ?></div>
+  <div class="hb-sub" style="margin-bottom:6px"><span id="cnt">0</span> selected<?= $city !== '' ? ' &middot; ' . esc($city) : '' ?></div>
 
   <div class="hb-chips-pick" id="docs" style="max-height:340px;overflow:auto">
     <?php foreach ($doctors as $d): ?>
-      <label class="hb-chip-opt wide hb-docpick" data-n="<?= esc(mb_strtolower($d['name'] . ' ' . $d['specialty'] . ' ' . $d['chemist_name'] . ' ' . $d['area']), 'attr') ?>" data-lat="<?= esc($d['lat'] ?? '', 'attr') ?>" data-lng="<?= esc($d['lng'] ?? '', 'attr') ?>"><input type="checkbox" name="doctor_ids[]" value="<?= $d['id'] ?>" <?= (int) ($pick ?? 0) === (int) $d['id'] ? 'checked' : '' ?>><span><b><?= esc($d['name']) ?></b><?php if ($d['specialty']): ?><small><?= esc($d['specialty']) ?></small><?php endif; ?><?php if ($d['chemist_name']): ?><small>Chemist: <?= esc($d['chemist_name']) ?></small><?php endif; ?><small><?= esc($d['area'] ?: $d['clinic_name']) ?><em class="near-dist"></em></small></span></label>
+      <label class="hb-chip-opt wide hb-docpick" data-n="<?= esc(mb_strtolower($d['name'] . ' ' . ($d['city'] ?? '') . ' ' . $d['specialty'] . ' ' . $d['chemist_name'] . ' ' . $d['area']), 'attr') ?>" data-lat="<?= esc($d['lat'] ?? '', 'attr') ?>" data-lng="<?= esc($d['lng'] ?? '', 'attr') ?>"><input type="checkbox" name="doctor_ids[]" value="<?= $d['id'] ?>" <?= (int) ($pick ?? 0) === (int) $d['id'] ? 'checked' : '' ?>><span><b><?= esc(doctor_label($d['name'], $d['city'] ?? '')) ?></b><?php if ($d['specialty']): ?><small><?= esc($d['specialty']) ?></small><?php endif; ?><?php if ($d['chemist_name']): ?><small>Chemist: <?= esc($d['chemist_name']) ?></small><?php endif; ?><small><?= esc($d['area'] ?: $d['clinic_name']) ?><em class="near-dist"></em></small></span></label>
     <?php endforeach; ?>
   </div>
   <div id="noDoc" style="text-align:center;margin-top:8px" <?= $doctors ? 'hidden' : '' ?>>
@@ -49,7 +51,8 @@
   if (kept && kept >= dateIn.min) dateIn.value = kept;
   document.getElementById('applyBtn').addEventListener('click', function () {
     var q = new URLSearchParams(location.search);
-    q.set('city', document.getElementById('citySel').value);
+    var citySel = document.getElementById('citySel');
+    if (citySel) q.set('city', citySel.value);
     q.set('date', dateIn.value);
     q.delete('doctor');
     location.search = q.toString();

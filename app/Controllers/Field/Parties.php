@@ -27,6 +27,9 @@ class Parties extends BaseController
             }
             $q->orGroupStart()->whereIn('requested_by', $team)->where('status !=', 'active')->groupEnd();
             $q->groupEnd();
+        } elseif ($type === 'doctors') {
+            // Field users see every active doctor, plus the requests they sent.
+            $q->groupStart()->where('status', 'active')->orWhere('requested_by', $me['id'])->groupEnd();
         } elseif ($city === '') {
             $q->where('requested_by', $me['id']);
         } else {
@@ -42,15 +45,22 @@ class Parties extends BaseController
         ]);
     }
 
-    /** Start today's call on a doctor in the user's city, then open it so they can mark the visit. */
+    /** Start today's call on an active doctor, then open it so they can mark the visit. */
     public function call(int $id)
     {
         $me   = current_user();
         $city = \App\Libraries\Hb::userCity((int) $me['id']);
         $db   = db_connect();
-        $doc  = $city === '' ? null : $db->table('doctors')->where('id', $id)->where('status', 'active')->where('city', $city)->get()->getRowArray();
+        $docQ = $db->table('doctors')->where('id', $id)->where('status', 'active');
+        // Managers still call doctors in their own city. Field users can call any active doctor.
+        if ($me['role'] !== 'field_user') {
+            $docQ = $city === '' ? null : $docQ->where('city', $city);
+        }
+        $doc = $docQ ? $docQ->get()->getRowArray() : null;
         if (! $doc) {
-            return redirect()->to('/field/doctors')->with('error', $city === '' ? 'Your account has no city, so you cannot call.' : 'That doctor is not in your city.');
+            $why = $me['role'] === 'field_user' ? 'That doctor cannot be called.' : ($city === '' ? 'Your account has no city, so you cannot call.' : 'That doctor is not in your city.');
+
+            return redirect()->to('/field/doctors')->with('error', $why);
         }
         $today = date('Y-m-d');
         $visit = $db->table('visits')->where('assigned_to', $me['id'])->where('doctor_id', $id)->where('visit_date', $today)

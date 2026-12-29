@@ -28,7 +28,7 @@ class Sync extends BaseController
         $att  = $db->table('attendance')->where('user_id', $me['id'])->where('att_date', $today)->where('status', 'present')->get()->getRowArray();
 
         $visits = $db->table('visits v')
-            ->select('v.id, v.visit_date, v.target_type, v.status, v.window_start, v.window_end, v.result, v.with_manager, v.completed_at, d.id AS doctor_id, d.name AS doctor_name, d.clinic_name, d.area AS d_area, d.address AS d_address, d.lat AS d_lat, d.lng AS d_lng, c.id AS chemist_id, c.shop_name AS chemist_name, c.area AS c_area, c.address AS c_address, c.lat AS c_lat, c.lng AS c_lng')
+            ->select('v.id, v.visit_date, v.target_type, v.status, v.window_start, v.window_end, v.result, v.with_manager, v.completed_at, d.id AS doctor_id, d.name AS doctor_name, d.city AS doctor_city, d.clinic_name, d.area AS d_area, d.address AS d_address, d.lat AS d_lat, d.lng AS d_lng, c.id AS chemist_id, c.shop_name AS chemist_name, c.area AS c_area, c.address AS c_address, c.lat AS c_lat, c.lng AS c_lng')
             ->join('doctors d', 'd.id = v.doctor_id', 'left')->join('chemists c', 'c.id = v.chemist_id', 'left')
             ->where('v.assigned_to', $me['id'])
             ->where('v.visit_date >=', date('Y-m-d', strtotime('-1 day')))->where('v.visit_date <=', date('Y-m-d', strtotime('+7 days')))
@@ -41,7 +41,7 @@ class Sync extends BaseController
             $out[] = [
                 'id' => (int) $v['id'], 'date' => $v['visit_date'], 'type' => $v['target_type'], 'status' => $v['status'],
                 'party_id' => (int) ($isD ? $v['doctor_id'] : $v['chemist_id']),
-                'name' => $isD ? $v['doctor_name'] : $v['chemist_name'], 'sub' => $isD ? $v['clinic_name'] : null,
+                'name' => $isD ? $v['doctor_name'] : $v['chemist_name'], 'city' => $isD ? $v['doctor_city'] : null, 'sub' => $isD ? $v['clinic_name'] : null,
                 'area' => $isD ? $v['d_area'] : $v['c_area'], 'address' => $isD ? $v['d_address'] : $v['c_address'],
                 'lat' => ($isD ? $v['d_lat'] : $v['c_lat']) !== null ? (float) ($isD ? $v['d_lat'] : $v['c_lat']) : null,
                 'lng' => ($isD ? $v['d_lng'] : $v['c_lng']) !== null ? (float) ($isD ? $v['d_lng'] : $v['c_lng']) : null,
@@ -67,8 +67,8 @@ class Sync extends BaseController
             'attendance' => ['marked' => (bool) $att, 'marked_at' => $att['marked_at'] ?? null],
             'visits'   => $out,
             'recent'   => $recent,
-            'doctors'  => $this->withPlanned($this->cityRows('doctors', $me['id']), $out),
-            'chemists' => $this->cityRows('chemists', $me['id']),
+            'doctors'  => $this->withPlanned($this->cityRows('doctors', $me), $out),
+            'chemists' => $this->cityRows('chemists', $me),
             'products' => array_map(static fn ($p) => ['id' => (int) $p['id'], 'name' => $p['name'], 'price' => ($p['tp'] === null || $p['tp'] === '') ? null : (float) $p['tp']], $db->table('products')->select('id, name, tp')->where('is_active', 1)->orderBy('name')->get()->getResultArray()),
         ]);
     }
@@ -80,24 +80,29 @@ class Sync extends BaseController
         foreach ($visits as $v) {
             if ($v['type'] === 'doctor' && ! isset($have[$v['party_id']])) {
                 $have[$v['party_id']] = true;
-                $doctors[] = ['id' => $v['party_id'], 'name' => $v['name'], 'area' => $v['area']];
+                $doctors[] = ['id' => $v['party_id'], 'name' => $v['name'], 'area' => $v['area'], 'city' => $v['city'] ?? null];
             }
         }
 
         return $doctors;
     }
 
-    /** Active doctors or chemists in this user's city, for the offline plan. */
-    private function cityRows(string $type, int $userId): array
+    /** Active doctors or chemists for the offline plan. Field users get every doctor; chemists stay city-based. */
+    private function cityRows(string $type, array $me): array
     {
-        $city = Hb::userCity($userId);
+        if ($type === 'doctors' && $me['role'] === 'field_user') {
+            $rows = db_connect()->table('doctors')->select('id, name, area, city')->where('status', 'active')->orderBy('name')->limit(3000)->get()->getResultArray();
+
+            return array_map(static fn ($d) => ['id' => (int) $d['id'], 'name' => $d['name'], 'area' => $d['area'], 'city' => $d['city']], $rows);
+        }
+        $city = Hb::userCity((int) $me['id']);
         if ($city === '') {
             return [];
         }
         if ($type === 'doctors') {
-            $rows = db_connect()->table('doctors')->select('id, name, area')->where('status', 'active')->where('city', $city)->orderBy('name')->limit(3000)->get()->getResultArray();
+            $rows = db_connect()->table('doctors')->select('id, name, area, city')->where('status', 'active')->where('city', $city)->orderBy('name')->limit(3000)->get()->getResultArray();
 
-            return array_map(static fn ($d) => ['id' => (int) $d['id'], 'name' => $d['name'], 'area' => $d['area']], $rows);
+            return array_map(static fn ($d) => ['id' => (int) $d['id'], 'name' => $d['name'], 'area' => $d['area'], 'city' => $d['city']], $rows);
         }
         $rows = db_connect()->table('chemists')->select('id, shop_name, area')->where('status', 'active')->where('city', $city)->orderBy('shop_name')->limit(3000)->get()->getResultArray();
 

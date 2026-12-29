@@ -32,7 +32,7 @@ class Gifts extends BaseController
     private function plannedDoctors(int $userId): array
     {
         $today = date('Y-m-d');
-        $rows  = db_connect()->table('visits v')->select('v.id AS visit_id, v.visit_date, v.status, d.id, d.name, d.area')
+        $rows  = db_connect()->table('visits v')->select('v.id AS visit_id, v.visit_date, v.status, d.id, d.name, d.area, d.city')
             ->join('doctors d', 'd.id = v.doctor_id')
             ->where('v.assigned_to', $userId)->where('v.target_type', 'doctor')->where('d.status', 'active')
             ->whereIn('v.status', ['planned', 'checked_in', 'completed'])

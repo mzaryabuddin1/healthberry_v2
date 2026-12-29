@@ -10,7 +10,7 @@ class Invoices extends BaseController
     private function mine(int $id): ?array
     {
         return db_connect()->table('invoices i')
-            ->select('i.*, d.name AS doctor_name, c.shop_name AS chemist_name')
+            ->select('i.*, d.name AS doctor_name, d.city AS doctor_city, c.shop_name AS chemist_name')
             ->join('doctors d', 'd.id = i.doctor_id', 'left')->join('chemists c', 'c.id = i.chemist_id', 'left')
             ->where('i.id', $id)->where('i.field_user_id', current_user()['id'])->get()->getRowArray();
     }
@@ -23,7 +23,7 @@ class Invoices extends BaseController
     public function index()
     {
         $rows = db_connect()->table('invoices i')
-            ->select('i.*, d.name AS doctor_name, c.shop_name AS chemist_name')
+            ->select('i.*, d.name AS doctor_name, d.city AS doctor_city, c.shop_name AS chemist_name')
             ->join('doctors d', 'd.id = i.doctor_id', 'left')->join('chemists c', 'c.id = i.chemist_id', 'left')
             ->where('i.field_user_id', current_user()['id'])->orderBy('i.id', 'DESC')->limit(100)->get()->getResultArray();
         return view('field/invoices', ['title' => 'My invoices', 'rows' => $rows]);

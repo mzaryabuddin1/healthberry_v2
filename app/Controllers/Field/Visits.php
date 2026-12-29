@@ -12,7 +12,7 @@ class Visits extends BaseController
     private function mine(int $id): ?array
     {
         return db_connect()->table('visits v')
-            ->select('v.*, d.name AS doctor_name, d.clinic_name, d.address AS d_address, d.lat AS d_lat, d.lng AS d_lng, c.shop_name AS chemist_name, c.address AS c_address, c.lat AS c_lat, c.lng AS c_lng')
+            ->select('v.*, d.name AS doctor_name, d.city AS doctor_city, d.clinic_name, d.address AS d_address, d.lat AS d_lat, d.lng AS d_lng, c.shop_name AS chemist_name, c.address AS c_address, c.lat AS c_lat, c.lng AS c_lng')
             ->join('doctors d', 'd.id = v.doctor_id', 'left')->join('chemists c', 'c.id = v.chemist_id', 'left')
             ->where('v.id', $id)->where('v.assigned_to', current_user()['id'])->get()->getRowArray();
     }
@@ -39,12 +39,19 @@ class Visits extends BaseController
     public function planForm()
     {
         $me = current_user();
-        // Their own city is picked first; any other city can be chosen for an intercity tour.
-        [$city, $cities] = Hb::planCity((int) $me['id'], (string) $this->request->getGet('city'));
+        // Field users plan any active doctor. Managers still start from their own city.
+        if ($me['role'] === 'field_user') {
+            $city = '';
+            $cities = [];
+            $doctors = Hb::activeDoctors();
+        } else {
+            [$city, $cities] = Hb::planCity((int) $me['id'], (string) $this->request->getGet('city'));
+            $doctors = Hb::cityDoctors($city);
+        }
 
         return view('field/plan', [
             'title' => 'Plan my visits', 'back' => 'field/visits', 'hbf' => 'visits', 'me' => $me, 'city' => $city, 'cities' => $cities,
-            'doctors' => Hb::cityDoctors($city), 'pick' => (int) $this->request->getGet('doctor'),
+            'doctors' => $doctors, 'pick' => (int) $this->request->getGet('doctor'),
         ]);
     }
 

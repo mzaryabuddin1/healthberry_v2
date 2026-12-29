@@ -56,7 +56,7 @@ $status  = $present ? 'Present' . ($byAdmin ? ' (marked by admin)' : ' - target 
 </div>
 <?php foreach ($visits as $v): ?>
   <a class="hbf-card" style="display:block;text-decoration:none;color:inherit" href="<?= site_url('field/visits/' . $v['id']) ?>">
-    <div class="hbf-row"><h3><?= esc($v['doctor_name'] ?? $v['chemist_name']) ?></h3><?= status_badge($v['status']) ?></div>
+    <div class="hbf-row"><h3><?= esc($v['doctor_name'] ? doctor_label($v['doctor_name'], $v['doctor_city'] ?? '') : $v['chemist_name']) ?></h3><?= status_badge($v['status']) ?></div>
     <div class="hbf-muted"><?= esc($v['clinic_name'] ?? ucfirst($v['target_type'])) ?><?= $v['window_start'] ? ' · ' . substr($v['window_start'], 0, 5) . '-' . substr((string) $v['window_end'], 0, 5) : '' ?></div>
   </a>
 <?php endforeach; ?>

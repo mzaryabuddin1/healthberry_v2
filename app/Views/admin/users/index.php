@@ -45,7 +45,7 @@ $th = static function (string $key, string $label) use ($query, $sort, $dir) {
 
 <div class="hb-card hb-card-flush"><div class="hb-table-wrap">
 <table class="hb-table">
-  <thead><tr><?= $th('name', 'Name') . $th('login_id', 'Login ID') . $th('role', 'Role') . $th('team', 'Team') . $th('manager', 'Manager') . $th('city', 'City') ?><th>Mobile</th><?= $th('status', 'Status') . $th('created', 'Created') ?><th></th></tr></thead>
+  <thead><tr><?= $th('name', 'Name') . $th('login_id', 'Login ID') . $th('role', 'Role') . $th('team', 'Team') . $th('manager', 'Manager') . $th('city', 'City') ?><th>Mobile</th><?= $th('status', 'Status') . $th('created', 'Created') ?><th>Action</th></tr></thead>
   <tbody>
   <?php foreach ($users as $u): ?>
     <tr>
@@ -58,23 +58,28 @@ $th = static function (string $key, string $label) use ($query, $sort, $dir) {
       <td><?= esc($u['mobile']) ?></td>
       <td><?= $u['pending_approval'] ? '<span class="hb-badge hb-badge-warning">Pending approval</span>' : status_badge($u['is_active'] ? 'active' : 'inactive') ?></td>
       <td style="white-space:nowrap"><?= $u['created_at'] ? esc(date('d M Y', strtotime($u['created_at']))) : '-' ?></td>
-      <td><div class="hb-actions">
-        <a class="hb-btn hb-btn-outline hb-btn-sm" href="<?= site_url('admin/users/' . $u['id'] . '/edit') ?>">Edit</a>
-        <?php if (has_role('super_admin') && (int) $u['id'] !== current_user()['id'] && $u['is_active'] && ! $u['pending_approval']): ?>
-        <form method="post" data-confirm="Login as <?= esc($u['name'], 'attr') ?>? You will see the app as this user." action="<?= site_url('admin/users/' . $u['id'] . '/login-as') ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-outline hb-btn-sm">Login as</button></form>
-        <?php endif; ?>
-        <?php if (in_array($u['role'], ['manager', 'field_user'], true)): ?>
-        <button type="button" class="hb-btn hb-btn-outline hb-btn-sm" data-route="<?= site_url('admin/users/' . $u['id'] . '/route') ?>" data-name="<?= esc($u['name'], 'attr') ?>">Visit route</button>
-        <?php endif; ?>
-        <?php if ($u['pending_approval'] && has_role('super_admin')): ?>
-        <form method="post" data-confirm="Approve and activate <?= esc($u['name'], 'attr') ?>?" action="<?= site_url('admin/users/' . $u['id'] . '/approve') ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-primary hb-btn-sm">Approve</button></form>
-        <form method="post" data-confirm="Do not approve this user? The account stays inactive." action="<?= site_url('admin/users/' . $u['id'] . '/reject') ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-outline hb-btn-sm">Reject</button></form>
-        <?php elseif ((int) $u['id'] !== current_user()['id'] && ! $u['pending_approval']): ?>
-        <form method="post" data-confirm="<?= $u['is_active'] ? 'Deactivate this user? They will not be able to sign in.' : 'Activate this user?' ?>" action="<?= site_url('admin/users/' . $u['id'] . '/toggle') ?>"><?= csrf_field() ?>
-          <button class="hb-btn hb-btn-sm <?= $u['is_active'] ? 'hb-btn-outline' : 'hb-btn-primary' ?>"><?= $u['is_active'] ? 'Deactivate' : 'Activate' ?></button>
-        </form>
-        <?php endif; ?>
-      </div></td>
+      <td>
+        <div class="hb-actmenu">
+          <button type="button" class="hb-btn hb-btn-outline hb-btn-sm" data-actmenu aria-haspopup="true" aria-expanded="false">Action</button>
+          <div class="hb-actmenu-list" hidden>
+            <a href="<?= site_url('admin/users/' . $u['id'] . '/edit') ?>">Edit</a>
+            <?php if (has_role('super_admin') && (int) $u['id'] !== current_user()['id'] && $u['is_active'] && ! $u['pending_approval']): ?>
+            <form method="post" data-confirm="Login as <?= esc($u['name'], 'attr') ?>? You will see the app as this user." action="<?= site_url('admin/users/' . $u['id'] . '/login-as') ?>"><?= csrf_field() ?><button type="submit">Login as</button></form>
+            <?php endif; ?>
+            <?php if (in_array($u['role'], ['manager', 'field_user'], true)): ?>
+            <button type="button" data-route="<?= site_url('admin/users/' . $u['id'] . '/route') ?>" data-name="<?= esc($u['name'], 'attr') ?>">Visit route</button>
+            <?php endif; ?>
+            <?php if ($u['pending_approval'] && has_role('super_admin')): ?>
+            <form method="post" data-confirm="Approve and activate <?= esc($u['name'], 'attr') ?>?" action="<?= site_url('admin/users/' . $u['id'] . '/approve') ?>"><?= csrf_field() ?><button type="submit">Approve</button></form>
+            <form method="post" data-confirm="Do not approve this user? The account stays inactive." action="<?= site_url('admin/users/' . $u['id'] . '/reject') ?>"><?= csrf_field() ?><button type="submit" class="is-danger">Reject</button></form>
+            <?php elseif ((int) $u['id'] !== current_user()['id'] && ! $u['pending_approval']): ?>
+            <form method="post" data-confirm="<?= $u['is_active'] ? 'Deactivate this user? They will not be able to sign in.' : 'Activate this user?' ?>" action="<?= site_url('admin/users/' . $u['id'] . '/toggle') ?>"><?= csrf_field() ?>
+              <button type="submit" class="<?= $u['is_active'] ? 'is-danger' : '' ?>"><?= $u['is_active'] ? 'Deactivate' : 'Activate' ?></button>
+            </form>
+            <?php endif; ?>
+          </div>
+        </div>
+      </td>
     </tr>
   <?php endforeach; ?>
   <?php if (! $users): ?><tr><td colspan="10" class="hb-empty"><?= $filtered ? 'No users match these filters.' : 'No users yet.' ?></td></tr><?php endif; ?>
@@ -100,5 +105,6 @@ $th = static function (string $key, string $label) use ($query, $sort, $dir) {
 <?= $this->endSection() ?>
 <?= $this->section('scripts') ?>
 <script src="<?= base_url('assets/vendor/leaflet/leaflet.js') ?>"></script>
+<script src="<?= asset_v('assets/js/hb-actmenu.js') ?>"></script>
 <script src="<?= asset_v('assets/js/hb-route.js') ?>"></script>
 <?= $this->endSection() ?>

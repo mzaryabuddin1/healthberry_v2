@@ -16,7 +16,7 @@ class Home extends BaseController
         $today = date('Y-m-d');
 
         $todayVisits = $db->table('visits v')
-            ->select('v.*, d.name AS doctor_name, d.clinic_name, c.shop_name AS chemist_name')
+            ->select('v.*, d.name AS doctor_name, d.city AS doctor_city, d.clinic_name, c.shop_name AS chemist_name')
             ->join('doctors d', 'd.id = v.doctor_id', 'left')->join('chemists c', 'c.id = v.chemist_id', 'left')
             ->where('v.assigned_to', $me['id'])->where('v.visit_date', $today)
             ->whereIn('v.status', ['planned', 'checked_in', 'completed', 'pending_approval'])

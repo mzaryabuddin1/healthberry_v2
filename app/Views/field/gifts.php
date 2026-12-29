@@ -38,7 +38,7 @@ $giftOptions = static function () use ($usable): string {
           <select name="doctor_id" required><option value="">Select doctor</option>
             <?php foreach ($doctors as $d):
                 $when = $d['visit_date'] === $today ? 'today' : date('d M', strtotime($d['visit_date'])); ?>
-              <option value="<?= (int) $d['id'] ?>" <?= (string) old('doctor_id') === (string) $d['id'] ? 'selected' : '' ?>><?= esc($d['name']) ?><?= $d['area'] ? ' – ' . esc($d['area']) : '' ?> (visit <?= $when ?>)</option>
+              <option value="<?= (int) $d['id'] ?>" <?= (string) old('doctor_id') === (string) $d['id'] ? 'selected' : '' ?>><?= esc(doctor_label($d['name'], $d['city'] ?? '')) ?><?= $d['area'] ? ' – ' . esc($d['area']) : '' ?> (visit <?= $when ?>)</option>
             <?php endforeach; ?>
           </select></div>
         <div class="hbf-field"><label>Quantity *</label><input type="number" min="1" name="qty" value="<?= esc(old('qty', '')) ?>" required inputmode="numeric"></div>
@@ -94,7 +94,7 @@ $giftOptions = static function () use ($usable): string {
   <h3 style="margin:18px 2px 8px;font-size:15px">Given to doctors</h3>
   <div class="hbf-card">
     <?php foreach ($history as $h): ?>
-      <div class="hbf-kv"><span><?= esc(date('d M', strtotime($h['created_at']))) ?> · <?= esc($h['doctor_name'] ?? '-') ?><?= $h['note'] ? '<br><small>' . esc($h['note']) . '</small>' : '' ?></span><b><?= esc($h['item_name']) ?> × <?= (int) $h['qty'] ?></b></div>
+      <div class="hbf-kv"><span><?= esc(date('d M', strtotime($h['created_at']))) ?> · <?= esc(! empty($h['doctor_name']) ? doctor_label($h['doctor_name'], $h['doctor_city'] ?? '') : '-') ?><?= $h['note'] ? '<br><small>' . esc($h['note']) . '</small>' : '' ?></span><b><?= esc($h['item_name']) ?> × <?= (int) $h['qty'] ?></b></div>
     <?php endforeach; ?>
   </div>
 <?php endif; ?>

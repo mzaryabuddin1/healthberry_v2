@@ -1,7 +1,7 @@
 <?= $this->extend('layouts/field') ?>
 <?= $this->section('content') ?>
 <?php
-$name = $v['doctor_name'] ?? $v['chemist_name'];
+$name = $v['doctor_name'] ? doctor_label($v['doctor_name'], $v['doctor_city'] ?? '') : $v['chemist_name'];
 $addr = $v['d_address'] ?? $v['c_address'];
 $lat  = $v['d_lat'] ?? $v['c_lat']; $lng = $v['d_lng'] ?? $v['c_lng'];
 $showExc = session()->getFlashdata('show_exception') || $v['exception_status'] === 'rejected';

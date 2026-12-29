@@ -258,7 +258,7 @@
         var q = items.filter(function (i) { return i.type === 'punch' && i.fields && +i.fields.visit_id === v.id && !i.failed; })[0];
         var f = items.filter(function (i) { return i.type === 'punch' && i.fields && +i.fields.visit_id === v.id && i.failed; })[0];
         var can = tab === 'today' && v.status === 'planned' && !q;
-        h += '<div class="hbf-card hbf-visit" id="v' + v.id + '"><div class="hbf-row"><h3>' + esc(v.name) + '</h3>' + badgeFor(v, q) + '</div>' +
+        h += '<div class="hbf-card hbf-visit" id="v' + v.id + '"><div class="hbf-row"><h3>' + esc(v.name) + (v.type === 'doctor' && v.city ? ' (' + esc(v.city) + ')' : '') + '</h3>' + badgeFor(v, q) + '</div>' +
           '<div class="hbf-muted">' + esc([v.sub || (v.type === 'chemist' ? 'Chemist' : 'Doctor'), v.area, v.from ? v.from + '-' + (v.to || '') : ''].filter(Boolean).join(' · ')) + '</div>' +
           (can && v.lat != null ? '<div class="hbf-distpill" data-d="' + v.id + '">Distance: waiting for GPS...</div>' : '') +
           (v.status === 'completed' && v.done_at ? '<div class="hbf-muted">Visited ' + esc(v.done_at.slice(11, 16)) + (v.result ? ' · ' + esc(v.result) : '') + (v.with_manager ? ' · with manager' : '') + '</div>' : '') +
@@ -348,8 +348,8 @@
     }
     function partyOptions(k, q) {
       var list = (k === 'chemist' ? plan.chemists : plan.doctors); q = (q || '').toLowerCase();
-      return '<option value="">Select ' + k + '</option>' + list.filter(function (d) { return !q || (d.name + ' ' + (d.area || '')).toLowerCase().indexOf(q) > -1 || d.id === preset; }).slice(0, 400)
-        .map(function (d) { return '<option value="' + d.id + '"' + (d.id === preset ? ' selected' : '') + '>' + esc(d.name) + (d.area ? ' - ' + esc(d.area) : '') + '</option>'; }).join('');
+      return '<option value="">Select ' + k + '</option>' + list.filter(function (d) { return !q || (d.name + ' ' + (d.city || '') + ' ' + (d.area || '')).toLowerCase().indexOf(q) > -1 || d.id === preset; }).slice(0, 400)
+        .map(function (d) { return '<option value="' + d.id + '"' + (d.id === preset ? ' selected' : '') + '>' + esc(d.name) + (k === 'doctor' && d.city ? ' (' + esc(d.city) + ')' : '') + (d.area ? ' - ' + esc(d.area) : '') + '</option>'; }).join('');
     }
     function build() {
       if (!plan) { root.innerHTML = '<div class="hbf-card hbf-muted" style="text-align:center">Connect to the internet once to download doctors and products.</div>'; return; }

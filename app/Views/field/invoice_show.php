@@ -2,7 +2,7 @@
 <?= $this->section('content') ?>
 <div class="hbf-card">
   <div class="hbf-row"><h3><?= esc($inv['invoice_no'] ?: 'Draft #' . $inv['id']) ?></h3><?= status_badge($inv['status']) ?></div>
-  <div class="hbf-muted"><?= esc($inv['doctor_name'] ?? $inv['chemist_name'] ?? '-') ?></div>
+  <div class="hbf-muted"><?= esc($inv['doctor_name'] ? doctor_label($inv['doctor_name'], $inv['doctor_city'] ?? '') : ($inv['chemist_name'] ?? '-')) ?></div>
   <?php if (in_array($inv['status'], ['returned', 'rejected'], true) && $inv['remarks']): ?><div class="hbf-flash error" style="margin-top:10px">Reason: <?= esc($inv['remarks']) ?></div><?php endif; ?>
   <div style="margin-top:8px">
     <?php foreach ($items as $it): ?>

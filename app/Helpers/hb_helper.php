@@ -25,6 +25,17 @@ if (! function_exists('role_label')) {
     }
 }
 
+if (! function_exists('doctor_label')) {
+    /** Doctor name with city in brackets, when the city is known. */
+    function doctor_label(?string $name, ?string $city = null): string
+    {
+        $name = (string) $name;
+        $city = trim((string) $city);
+
+        return $city === '' ? $name : $name . ' (' . $city . ')';
+    }
+}
+
 if (! function_exists('current_user')) {
     function current_user(): array
     {
