@@ -1,10 +1,5 @@
 <?= $this->extend('layouts/field') ?>
 <?= $this->section('content') ?>
-<?php if ($city === '' && $me['role'] !== 'field_user'): ?>
-  <div class="hbf-card" style="text-align:center">
-    <a class="hbf-btn danger sm" style="display:inline-flex;border-radius:99px;height:32px;font-size:13px" href="<?= site_url('field/doctors/new') ?>"><?= icon('plus', 15) ?> Add doctor</a>
-  </div>
-<?php else: ?>
 <form class="hbf-card" method="post" action="<?= site_url('field/plan') ?>" id="planForm" novalidate>
   <?= csrf_field() ?>
   <input type="hidden" name="_back" value="/field/visits">
@@ -16,25 +11,29 @@
     <button type="button" class="hbf-btn alt" id="filterBtn" style="width:48px;height:48px;flex:none" aria-label="Filter" aria-expanded="false" aria-controls="filterBox"><?= icon('filter', 20) ?></button>
   </div>
   <div id="filterBox" hidden>
-    <?php if ($cities): ?>
     <div class="hbf-field"><label for="citySel">City</label>
-      <select id="citySel"><?php foreach ($cities as $c): ?><option value="<?= esc($c, 'attr') ?>" <?= $c === $city ? 'selected' : '' ?>><?= esc($c) ?></option><?php endforeach; ?></select></div>
-    <?php endif; ?>
+      <select id="citySel">
+        <option value="all" <?= $city === 'all' ? 'selected' : '' ?>>All</option>
+        <?php foreach ($cities as $c): ?><option value="<?= esc($c, 'attr') ?>" <?= $c === $city ? 'selected' : '' ?>><?= esc($c) ?></option><?php endforeach; ?>
+      </select></div>
     <button type="button" class="hbf-btn" id="applyBtn" style="margin-bottom:12px">Apply</button>
   </div>
-  <div class="hb-sub" style="margin-bottom:6px"><span id="cnt">0</span> selected<?= $city !== '' ? ' &middot; ' . esc($city) : '' ?></div>
+  <div class="hb-sub" style="margin-bottom:6px"><span id="cnt">0</span> selected &middot; <span id="cityLab"><?= esc($city === 'all' ? 'All' : $city) ?></span></div>
 
-  <div class="hb-chips-pick" id="docs" style="max-height:340px;overflow:auto">
+  <div class="hb-chips-pick" id="docs" data-page="10" data-city="<?= esc($city, 'attr') ?>">
     <?php foreach ($doctors as $d): ?>
-      <label class="hb-chip-opt wide hb-docpick" data-n="<?= esc(mb_strtolower($d['name'] . ' ' . ($d['city'] ?? '') . ' ' . $d['specialty'] . ' ' . $d['chemist_name'] . ' ' . $d['area']), 'attr') ?>" data-lat="<?= esc($d['lat'] ?? '', 'attr') ?>" data-lng="<?= esc($d['lng'] ?? '', 'attr') ?>"><input type="checkbox" name="doctor_ids[]" value="<?= $d['id'] ?>" <?= (int) ($pick ?? 0) === (int) $d['id'] ? 'checked' : '' ?>><span><b><?= esc(doctor_label($d['name'], $d['city'] ?? '')) ?></b><?php if ($d['specialty']): ?><small><?= esc($d['specialty']) ?></small><?php endif; ?><?php if ($d['chemist_name']): ?><small>Chemist: <?= esc($d['chemist_name']) ?></small><?php endif; ?><small><?= esc($d['area'] ?: $d['clinic_name']) ?><em class="near-dist"></em></small></span></label>
+      <label class="hb-chip-opt wide hb-docpick" data-city="<?= esc($d['city'] ?? '', 'attr') ?>" data-n="<?= esc(mb_strtolower($d['name'] . ' ' . ($d['city'] ?? '') . ' ' . $d['specialty'] . ' ' . $d['chemist_name'] . ' ' . $d['area']), 'attr') ?>" data-lat="<?= esc($d['lat'] ?? '', 'attr') ?>" data-lng="<?= esc($d['lng'] ?? '', 'attr') ?>"><input type="checkbox" name="doctor_ids[]" value="<?= $d['id'] ?>" <?= (int) ($pick ?? 0) === (int) $d['id'] ? 'checked' : '' ?>><span><b><?= esc(doctor_label($d['name'], $d['city'] ?? '')) ?></b><?php if ($d['specialty']): ?><small><?= esc($d['specialty']) ?></small><?php endif; ?><?php if ($d['chemist_name']): ?><small>Chemist: <?= esc($d['chemist_name']) ?></small><?php endif; ?><small><?= esc($d['area'] ?: $d['clinic_name']) ?><em class="near-dist"></em></small></span></label>
     <?php endforeach; ?>
+  </div>
+  <div class="hb-more" id="docMore" hidden>
+    <div class="hbf-muted" id="docMoreNote"></div>
+    <button type="button" class="hbf-btn alt" id="docMoreBtn">Load more</button>
   </div>
   <div id="noDoc" style="text-align:center;margin-top:8px" <?= $doctors ? 'hidden' : '' ?>>
     <a class="hbf-btn danger sm" style="display:inline-flex;border-radius:99px;height:32px;font-size:13px" href="<?= site_url('field/doctors/new') ?>"><?= icon('plus', 15) ?> Add doctor</a>
   </div>
   <button class="hbf-btn" type="submit" style="margin-top:14px">Plan visits</button>
 </form>
-<?php endif; ?>
 <?= $this->endSection() ?>
 <?= $this->section('scripts') ?>
 <script>
@@ -46,23 +45,50 @@
     filterBox.hidden = !filterBox.hidden;
     filterBtn.setAttribute('aria-expanded', String(!filterBox.hidden));
   });
-  // Nothing changes until Apply is pressed; the chosen visit date is carried over.
+  // The full doctor list is already on the page. City, search and Load more stay in the browser.
   var kept = new URLSearchParams(location.search).get('date');
   if (kept && kept >= dateIn.min) dateIn.value = kept;
+  var page = parseInt(docs.getAttribute('data-page') || '10', 10) || 10;
+  var shown = page, city = docs.getAttribute('data-city') || 'all', search = '';
+  var more = document.getElementById('docMore'), moreBtn = document.getElementById('docMoreBtn'), moreNote = document.getElementById('docMoreNote');
+  var cityLab = document.getElementById('cityLab'), pick = new URLSearchParams(location.search).get('doctor');
+  function paint() {
+    var rows = Array.prototype.slice.call(docs.querySelectorAll('.hb-chip-opt'));
+    var match = rows.filter(function (l) {
+      var cityOk = city === 'all' || (l.getAttribute('data-city') || '') === city;
+      return cityOk && (!search || l.dataset.n.indexOf(search) > -1);
+    });
+    if (pick) {
+      var at = match.findIndex(function (l) { var box = l.querySelector('input'); return box && box.value === pick; });
+      if (at >= shown) shown = Math.ceil((at + 1) / page) * page;
+      pick = null;
+    }
+    rows.forEach(function (l) { l.classList.add('hb-page-hide'); });
+    match.forEach(function (l, i) { l.classList.toggle('hb-page-hide', i >= shown); });
+    var left = Math.max(0, match.length - shown);
+    if (more) more.hidden = left === 0;
+    if (moreNote) moreNote.textContent = match.length ? ('Showing ' + Math.min(shown, match.length) + ' of ' + match.length) : '';
+    document.getElementById('noDoc').hidden = match.length > 0;
+    if (cityLab) cityLab.textContent = city === 'all' ? 'All' : city;
+  }
   document.getElementById('applyBtn').addEventListener('click', function () {
-    var q = new URLSearchParams(location.search);
     var citySel = document.getElementById('citySel');
-    if (citySel) q.set('city', citySel.value);
-    q.set('date', dateIn.value);
-    q.delete('doctor');
-    location.search = q.toString();
+    city = citySel ? citySel.value : 'all';
+    shown = page;
+    docs.querySelectorAll('.hb-chip-opt').forEach(function (l) {
+      var box = l.querySelector('input');
+      if (box && city !== 'all' && (l.getAttribute('data-city') || '') !== city) box.checked = false;
+    });
+    paint();
+    count();
   });
+  if (moreBtn) moreBtn.addEventListener('click', function () { shown += page; paint(); });
   document.getElementById('pf').addEventListener('input', function () {
-    var q = this.value.toLowerCase().trim();
-    var found = 0;
-    docs.querySelectorAll('.hb-chip-opt').forEach(function (l) { var show = !q || l.dataset.n.indexOf(q) > -1; l.style.display = show ? '' : 'none'; if (show) found++; });
-    document.getElementById('noDoc').hidden = found > 0;
+    search = this.value.toLowerCase().trim();
+    shown = page;
+    paint();
   });
+  paint();
   function count() { document.getElementById('cnt').textContent = docs.querySelectorAll('input:checked').length; }
   form.addEventListener('change', count);
   count();
@@ -84,6 +110,7 @@
     });
     rows.sort(function (a, b) { return parseFloat(a.dataset.m) - parseFloat(b.dataset.m); });
     rows.forEach(function (row) { docs.appendChild(row); });
+    paint();
   }, function () {}, { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 });
 })();
 </script>

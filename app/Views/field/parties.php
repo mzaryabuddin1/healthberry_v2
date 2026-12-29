@@ -8,7 +8,7 @@
 <p class="hbf-muted" id="nearNote" style="margin-top:-6px">Allow location to sort by distance.</p>
 <?php if ($type === 'doctors'): ?><a class="hbf-btn alt" style="margin-bottom:12px" href="<?= site_url('field/plan') ?>"><?= icon('calendar', 18) ?> Plan my visits</a><?php endif; ?>
 <div id="hbfRoot" data-type="<?= esc($type) ?>"></div>
-<div id="nearList">
+<div id="nearList"<?= $type === 'doctors' ? ' data-page="10"' : '' ?>>
 <?php foreach ($rows as $r): ?>
   <div class="hbf-card" data-lat="<?= esc($r['lat'] ?? '', 'attr') ?>" data-lng="<?= esc($r['lng'] ?? '', 'attr') ?>">
     <div class="hbf-row"><h3><?= esc($type === 'doctors' ? doctor_label($r['name'], $r['city'] ?? '') : $r[$c['name']]) ?></h3><?= status_badge($r['status']) ?></div>
@@ -30,6 +30,12 @@
   </div>
 <?php endforeach; ?>
 </div>
+<?php if ($type === 'doctors' && count($rows) > 10): ?>
+<div class="hb-more" id="docMore">
+  <div class="hbf-muted" id="docMoreNote"></div>
+  <button type="button" class="hbf-btn alt" id="docMoreBtn">Load more</button>
+</div>
+<?php endif; ?>
 <?php if (! $rows): ?><div class="hbf-card hbf-muted" style="text-align:center">Nothing here yet.</div><?php endif; ?>
 <a class="hbf-fab" href="<?= site_url("field/$type/new") ?>" aria-label="Request new"><?= icon('plus', 26) ?></a>
 <?= $this->endSection() ?>
@@ -37,6 +43,19 @@
 <script>
 (function () {
   var list = document.getElementById('nearList'), note = document.getElementById('nearNote');
+  var page = list ? parseInt(list.getAttribute('data-page') || '0', 10) : 0;
+  var shown = page, more = document.getElementById('docMore'), moreBtn = document.getElementById('docMoreBtn'), moreNote = document.getElementById('docMoreNote');
+  function paint() {
+    if (!list || !page) return;
+    var cards = list.querySelectorAll('.hbf-card');
+    cards.forEach(function (card, i) { card.classList.toggle('hb-page-hide', i >= shown); });
+    if (!more) return;
+    var left = Math.max(0, cards.length - shown);
+    more.hidden = left === 0;
+    if (moreNote) moreNote.textContent = 'Showing ' + Math.min(shown, cards.length) + ' of ' + cards.length;
+  }
+  if (moreBtn) moreBtn.addEventListener('click', function () { shown += page; paint(); });
+  paint();
   if (!list || !navigator.geolocation) { if (note) note.textContent = 'Location is off, so the list is not sorted by distance.'; return; }
   function dist(a, b, c, d) {
     var r = 6371000, p = Math.PI / 180, x = (c - a) * p, y = (d - b) * p;
@@ -56,6 +75,7 @@
     });
     cards.sort(function (a, b) { return parseFloat(a.dataset.m) - parseFloat(b.dataset.m); });
     cards.forEach(function (card) { list.appendChild(card); });
+    paint();
     if (note) note.textContent = 'Nearest first, from your current location.';
   }, function () {
     if (note) note.textContent = 'Location was not allowed, so the list is not sorted by distance.';

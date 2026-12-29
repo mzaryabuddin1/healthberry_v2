@@ -348,7 +348,7 @@
     }
     function partyOptions(k, q) {
       var list = (k === 'chemist' ? plan.chemists : plan.doctors); q = (q || '').toLowerCase();
-      return '<option value="">Select ' + k + '</option>' + list.filter(function (d) { return !q || (d.name + ' ' + (d.city || '') + ' ' + (d.area || '')).toLowerCase().indexOf(q) > -1 || d.id === preset; }).slice(0, 400)
+      return '<option value="">Select ' + k + '</option>' + list.filter(function (d) { return !q || (d.name + ' ' + (d.city || '') + ' ' + (d.area || '')).toLowerCase().indexOf(q) > -1 || d.id === preset; })
         .map(function (d) { return '<option value="' + d.id + '"' + (d.id === preset ? ' selected' : '') + '>' + esc(d.name) + (k === 'doctor' && d.city ? ' (' + esc(d.city) + ')' : '') + (d.area ? ' - ' + esc(d.area) : '') + '</option>'; }).join('');
     }
     function build() {
@@ -545,7 +545,7 @@
   try {
     if (navigator.onLine && !sessionStorage.getItem('hbf-warm')) {
       sessionStorage.setItem('hbf-warm', '1');
-      ['field', 'field/visits', 'field/sales/new', 'field/invoices', 'field/more', 'field/doctors', 'field/doctors/new', 'field/chemists', 'field/chemists/new'].forEach(function (p) { fetch(BASE + p, { credentials: 'same-origin', headers: { 'X-HB-Page': '1' } }).catch(function () {}); });
+      ['field', 'field/visits', 'field/plan', 'field/sales/new', 'field/invoices', 'field/more', 'field/doctors', 'field/doctors/new', 'field/chemists', 'field/chemists/new'].forEach(function (p) { fetch(BASE + p, { credentials: 'same-origin', headers: { 'X-HB-Page': '1' } }).catch(function () {}); });
     }
   } catch (e) {}
 

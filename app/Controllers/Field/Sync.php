@@ -91,7 +91,7 @@ class Sync extends BaseController
     private function cityRows(string $type, array $me): array
     {
         if ($type === 'doctors' && $me['role'] === 'field_user') {
-            $rows = db_connect()->table('doctors')->select('id, name, area, city')->where('status', 'active')->orderBy('name')->limit(3000)->get()->getResultArray();
+            $rows = db_connect()->table('doctors')->select('id, name, area, city')->where('status', 'active')->orderBy('name')->get()->getResultArray();
 
             return array_map(static fn ($d) => ['id' => (int) $d['id'], 'name' => $d['name'], 'area' => $d['area'], 'city' => $d['city']], $rows);
         }
@@ -100,7 +100,7 @@ class Sync extends BaseController
             return [];
         }
         if ($type === 'doctors') {
-            $rows = db_connect()->table('doctors')->select('id, name, area, city')->where('status', 'active')->where('city', $city)->orderBy('name')->limit(3000)->get()->getResultArray();
+            $rows = db_connect()->table('doctors')->select('id, name, area, city')->where('status', 'active')->where('city', $city)->orderBy('name')->get()->getResultArray();
 
             return array_map(static fn ($d) => ['id' => (int) $d['id'], 'name' => $d['name'], 'area' => $d['area'], 'city' => $d['city']], $rows);
         }

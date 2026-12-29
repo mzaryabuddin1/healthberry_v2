@@ -39,15 +39,12 @@ class Visits extends BaseController
     public function planForm()
     {
         $me = current_user();
-        // Field users plan any active doctor. Managers still start from their own city.
-        if ($me['role'] === 'field_user') {
-            $city = '';
-            $cities = [];
-            $doctors = Hb::activeDoctors();
-        } else {
-            [$city, $cities] = Hb::planCity((int) $me['id'], (string) $this->request->getGet('city'));
-            $doctors = Hb::cityDoctors($city);
-        }
+        // Default is All, so every active doctor is listed. A city can still be chosen to narrow the list.
+        [, $cities] = Hb::planCity((int) $me['id'], '');
+        $asked = trim((string) $this->request->getGet('city'));
+        $city  = ($asked !== '' && $asked !== 'all' && in_array($asked, $cities, true)) ? $asked : 'all';
+        // The full list stays on the page. City and Load more are applied in the browser, including offline.
+        $doctors = Hb::activeDoctors();
 
         return view('field/plan', [
             'title' => 'Plan my visits', 'back' => 'field/visits', 'hbf' => 'visits', 'me' => $me, 'city' => $city, 'cities' => $cities,

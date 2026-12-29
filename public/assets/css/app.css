@@ -390,6 +390,9 @@ button.hb-cal-d.pick { cursor:pointer; } button.hb-cal-d.pick:hover { border-col
 .hbf-link { border:0; background:none; color:var(--hb-primary); font:inherit; font-weight:700; cursor:pointer; text-decoration:underline; padding:0 0 0 6px; }
 .hbf-visit:target { box-shadow:0 0 0 2px var(--hb-primary); }
 .hbf-seg a { cursor:pointer; }
+.hb-page-hide { display:none !important; }
+.hb-more { margin-top:10px; }
+.hb-more .hbf-muted { text-align:center; margin:0 0 8px; }
 
 .hb-radio input[type=radio], .hb-radio input[type=checkbox], .hb-switch ~ input { -webkit-appearance:auto; appearance:auto; width:16px; height:16px; flex:none; accent-color:var(--hb-primary); opacity:1; position:static; }
 

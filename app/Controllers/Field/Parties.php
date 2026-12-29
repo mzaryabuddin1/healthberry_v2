@@ -38,7 +38,12 @@ class Parties extends BaseController
                 ->groupStart()->where('status', 'active')->orWhere('requested_by', $me['id'])->groupEnd()
               ->groupEnd();
         }
-        $rows = $q->orderBy('id', 'DESC')->limit(500)->get()->getResultArray();
+        $q->orderBy('id', 'DESC');
+        // Doctors are all sent with the page. The app shows 10 at a time, so Load more needs no second request.
+        if ($type !== 'doctors') {
+            $q->limit(500);
+        }
+        $rows = $q->get()->getResultArray();
 
         return view('field/parties', [
             'title' => $c['title'], 'type' => $type, 'c' => $c, 'rows' => $rows, 'me' => $me, 'city' => $city, 'hbf' => 'parties',
