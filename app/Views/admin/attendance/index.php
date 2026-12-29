@@ -10,6 +10,8 @@ $canMark  = $me['role'] === 'super_admin';
   <form class="hb-filters" method="get">
     <div class="hb-field"><label>Date</label><input class="hb-input" type="date" name="date" value="<?= esc($date) ?>" max="<?= date('Y-m-d') ?>"></div>
     <div class="hb-field"><label>Team</label><select class="hb-select" name="team"><option value="">All teams</option><?php foreach ($teams as $t): ?><option value="<?= $t['id'] ?>" <?= (int) $team === (int) $t['id'] ? 'selected' : '' ?>><?= esc($t['name']) ?></option><?php endforeach; ?></select></div>
+    <div class="hb-field"><label>User</label><select class="hb-select" name="user"><option value="">All users</option><?php foreach ($people as $p): ?><option value="<?= (int) $p['id'] ?>" <?= (int) $userId === (int) $p['id'] ? 'selected' : '' ?>><?= esc($p['name']) ?></option><?php endforeach; ?></select></div>
+    <div class="hb-field"><label>Status</label><select class="hb-select" name="status"><option value="">All statuses</option><option value="present" <?= $status === 'present' ? 'selected' : '' ?>>Present</option><option value="absent" <?= $status === 'absent' ? 'selected' : '' ?>>Absent</option><option value="pending" <?= $status === 'pending' ? 'selected' : '' ?>>Target not reached</option><option value="leave" <?= $status === 'leave' ? 'selected' : '' ?>>On leave</option></select></div>
     <button class="hb-btn hb-btn-outline">Show</button>
   </form>
   <div class="hb-sub"><b><?= $present ?></b> of <b><?= $total ?></b> present<?= $onLeave ? ' · <b>' . $onLeave . '</b> on leave' : '' ?><?= $holiday ? ' · <b>Holiday:</b> ' . esc($holiday) : ($off ? ' · weekly off' : '') ?></div>

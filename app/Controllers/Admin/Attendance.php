@@ -19,6 +19,11 @@ class Attendance extends BaseController
             $date = date('Y-m-d');
         }
         $teamId = (int) $this->request->getGet('team');
+        $userId = (int) $this->request->getGet('user');
+        $status = (string) $this->request->getGet('status');
+        if (! in_array($status, ['present', 'absent', 'pending', 'leave'], true)) {
+            $status = '';
+        }
         $ids    = Hb::scopeUserIds($me);
 
         $q = $db->table('users u')
@@ -36,6 +41,10 @@ class Attendance extends BaseController
             $q->where('u.team_id', $teamId);
         }
         $rows = $q->orderBy('t.name')->orderBy('u.name')->get()->getResultArray();
+        $people = array_map(static fn ($r) => ['id' => (int) $r['id'], 'name' => $r['name']], $rows);
+        if ($userId && ! in_array($userId, array_column($people, 'id'), true)) {
+            $userId = 0;
+        }
 
         $calls = $photos = [];
         foreach ($db->table('visits')->select('assigned_to, COUNT(DISTINCT doctor_id) AS c')->where('visit_date', $date)->where('target_type', 'doctor')
@@ -46,13 +55,45 @@ class Attendance extends BaseController
             $photos[(int) $r['user_id']][] = $r;
         }
 
+        $holiday = UserStats::holidays($date, $date)[$date] ?? null;
+        $off     = UserStats::isWeeklyOff($date);
+        $leave   = \App\Libraries\Leaves::on($date, $ids);
+        if ($userId) {
+            $rows = array_values(array_filter($rows, static fn ($r) => (int) $r['id'] === $userId));
+        }
+        if ($status !== '') {
+            $rows = array_values(array_filter($rows, static function ($r) use ($status, $leave, $holiday, $off, $date) {
+                return self::dayStatus($r, $leave, $holiday, $off, $date) === $status;
+            }));
+        }
+
         return view('admin/attendance/index', [
             'title' => 'Attendance', 'rows' => $rows, 'date' => $date, 'team' => $teamId, 'me' => $me,
-            'holiday' => UserStats::holidays($date, $date)[$date] ?? null,
-            'off' => UserStats::isWeeklyOff($date), 'calls' => $calls, 'photos' => $photos,
-            'leave' => \App\Libraries\Leaves::on($date, $ids),
+            'userId' => $userId, 'status' => $status, 'people' => $people,
+            'holiday' => $holiday,
+            'off' => $off, 'calls' => $calls, 'photos' => $photos,
+            'leave' => $leave,
             'teams' => $db->table('teams')->select('id, name')->orderBy('name')->get()->getResultArray(),
         ]);
+    }
+
+    /** Status shown in the attendance table for one person on one date. */
+    private static function dayStatus(array $row, array $leave, ?string $holiday, bool $off, string $date): string
+    {
+        if ($row['status'] === 'present') {
+            return 'present';
+        }
+        if ($row['status'] === 'absent') {
+            return 'absent';
+        }
+        if (isset($leave[(int) $row['id']])) {
+            return 'leave';
+        }
+        if ($holiday || $off) {
+            return 'off';
+        }
+
+        return $date < date('Y-m-d') ? 'absent' : 'pending';
     }
 
     /** Super Admin only (route filter): mark anyone present or absent, or hand the day back to the call count. */
