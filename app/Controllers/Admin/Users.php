@@ -246,6 +246,34 @@ class Users extends BaseController
         return redirect()->back()->with('success', $u['name'] . ' was not approved and stays inactive.');
     }
 
+    /** Super Admin opens the app as this user, without their password or sign-in photo. */
+    public function loginAs(int $id)
+    {
+        $me = $this->me();
+        if ($me['role'] !== 'super_admin' || session()->get('impersonator_id')) {
+            return redirect()->back()->with('error', 'Not allowed.');
+        }
+        if ($id === $me['id']) {
+            return redirect()->back()->with('error', 'You are already signed in as this user.');
+        }
+        $user = db_connect()->table('users')->where('id', $id)->get()->getRowArray();
+        if (! $user || ! (int) $user['is_active'] || ! empty($user['pending_approval'])) {
+            return redirect()->back()->with('error', 'This user cannot be signed in.');
+        }
+
+        audit('user', $id, 'login_as', $user['name']);
+        session()->regenerate();
+        session()->set([
+            'user_id'            => (int) $user['id'],
+            'name'               => $user['name'],
+            'role'               => $user['role'],
+            'impersonator_id'    => $me['id'],
+            'impersonator_name'  => $me['name'],
+        ]);
+
+        return redirect()->to(home_for_role($user['role']))->with('success', 'You are now signed in as ' . $user['name'] . '.');
+    }
+
     public function toggle(int $id)
     {
         $db = db_connect();

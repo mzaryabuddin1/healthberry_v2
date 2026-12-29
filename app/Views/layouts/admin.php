@@ -41,6 +41,7 @@ $isActive = static function (string $href) use ($path): bool {
   <script defer src="<?= base_url('assets/main.bundle.js') ?>"></script>
 </head>
 <body data-page="<?= esc($path) ?>" data-sidebar-open="false">
+<?= view('partials/login_as_banner') ?>
 
 <aside id="admin-sidebar" data-sidebar
   class="dashboard-scrollbar fixed inset-y-0 left-0 z-40 flex w-sidebar -translate-x-full flex-col border-r border-surface-line bg-surface-card text-ink-700 lg:translate-x-0"

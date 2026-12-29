@@ -143,6 +143,31 @@ class Auth extends BaseController
         ]);
     }
 
+    /** Leave a Login as session and restore the Super Admin who started it. */
+    public function stopLoginAs()
+    {
+        $adminId = (int) session()->get('impersonator_id');
+        if (! $adminId) {
+            return redirect()->to(home_for_role(session()->get('role')));
+        }
+        $admin = db_connect()->table('users')->where('id', $adminId)->where('role', 'super_admin')->where('is_active', 1)->get()->getRowArray();
+        if (! $admin) {
+            session()->destroy();
+
+            return redirect()->to('/login')->with('error', 'Please sign in again.');
+        }
+        session()->regenerate();
+        session()->remove('impersonator_id');
+        session()->remove('impersonator_name');
+        session()->set([
+            'user_id' => (int) $admin['id'],
+            'name'    => $admin['name'],
+            'role'    => $admin['role'],
+        ]);
+
+        return redirect()->to('/admin/users')->with('success', 'You are back as Super Admin.');
+    }
+
     public function logout()
     {
         session()->destroy();

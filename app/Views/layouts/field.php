@@ -31,6 +31,7 @@ $on = static fn (string $h) => $h === 'field' ? $path === 'field' : str_starts_w
   <?= $this->renderSection('head') ?>
 </head>
 <body class="hbf-app" data-uid="<?= (int) current_user()['id'] ?>" data-hbf="<?= esc($hbf ?? '') ?>">
+<?= view('partials/login_as_banner') ?>
 <div class="hbf-shell">
   <div class="hbf-offline">You are offline. Some actions need internet.</div>
   <header class="hbf-top">

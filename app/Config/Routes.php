@@ -11,6 +11,7 @@ $routes->post('login', 'Auth::attempt');
 $routes->get('logout', 'Auth::logout');
 $routes->get('sign-in-photo', 'Auth::photoForm');
 $routes->post('sign-in-photo', 'Auth::photoSave');
+$routes->post('login-as/stop', 'Auth::stopLoginAs', ['filter' => 'auth']);
 
 // ---- Own profile photo (any signed-in user)
 $routes->get('profile', 'Profile::index', ['filter' => 'auth']);
@@ -32,6 +33,7 @@ $routes->group('admin', ['filter' => 'auth', 'namespace' => 'App\Controllers\Adm
     $r->group('', ['filter' => 'role:super_admin'], static function (RouteCollection $r) {
         $r->post('users/(:num)/approve', 'Users::approve/$1');
         $r->post('users/(:num)/reject', 'Users::reject/$1');
+        $r->post('users/(:num)/login-as', 'Users::loginAs/$1');
         $r->get('teams', 'Teams::index');
         $r->get('teams/new', 'Teams::form');
         $r->get('teams/(:num)/edit', 'Teams::form/$1');

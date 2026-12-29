@@ -60,6 +60,9 @@ $th = static function (string $key, string $label) use ($query, $sort, $dir) {
       <td style="white-space:nowrap"><?= $u['created_at'] ? esc(date('d M Y', strtotime($u['created_at']))) : '-' ?></td>
       <td><div class="hb-actions">
         <a class="hb-btn hb-btn-outline hb-btn-sm" href="<?= site_url('admin/users/' . $u['id'] . '/edit') ?>">Edit</a>
+        <?php if (has_role('super_admin') && (int) $u['id'] !== current_user()['id'] && $u['is_active'] && ! $u['pending_approval']): ?>
+        <form method="post" data-confirm="Login as <?= esc($u['name'], 'attr') ?>? You will see the app as this user." action="<?= site_url('admin/users/' . $u['id'] . '/login-as') ?>"><?= csrf_field() ?><button class="hb-btn hb-btn-outline hb-btn-sm">Login as</button></form>
+        <?php endif; ?>
         <?php if (in_array($u['role'], ['manager', 'field_user'], true)): ?>
         <button type="button" class="hb-btn hb-btn-outline hb-btn-sm" data-route="<?= site_url('admin/users/' . $u['id'] . '/route') ?>" data-name="<?= esc($u['name'], 'attr') ?>">Visit route</button>
         <?php endif; ?>
