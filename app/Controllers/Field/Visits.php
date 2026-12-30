@@ -39,10 +39,9 @@ class Visits extends BaseController
     public function planForm()
     {
         $me = current_user();
-        // Default is All, so every active doctor is listed. A city can still be chosen to narrow the list.
+        // Always open on All. An old ?city= link must not put the list back on one city.
         [, $cities] = Hb::planCity((int) $me['id'], '');
-        $asked = trim((string) $this->request->getGet('city'));
-        $city  = ($asked !== '' && $asked !== 'all' && in_array($asked, $cities, true)) ? $asked : 'all';
+        $city = 'all';
         // The full list stays on the page. City and Load more are applied in the browser, including offline.
         $doctors = Hb::activeDoctors();
 

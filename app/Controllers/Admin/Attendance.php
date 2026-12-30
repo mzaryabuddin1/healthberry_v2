@@ -54,6 +54,25 @@ class Attendance extends BaseController
         foreach ($db->table('login_photos')->where('created_at >=', $date . ' 00:00:00')->where('created_at <=', $date . ' 23:59:59')->orderBy('id')->get()->getResultArray() as $r) {
             $photos[(int) $r['user_id']][] = $r;
         }
+        // A present person may still be signed in from an earlier day, so that day's photo is missing.
+        // Show the sign-in photo from the login that was still active.
+        $needEarlier = [];
+        foreach ($rows as $r) {
+            if (($r['status'] ?? '') === 'present' && empty($photos[(int) $r['id']])) {
+                $needEarlier[] = (int) $r['id'];
+            }
+        }
+        if ($needEarlier) {
+            $latest = $db->table('login_photos')->select('user_id, MAX(id) AS id')
+                ->whereIn('user_id', $needEarlier)->where('created_at <=', $date . ' 23:59:59')
+                ->groupBy('user_id')->get()->getResultArray();
+            $latestIds = array_map('intval', array_column($latest, 'id'));
+            if ($latestIds) {
+                foreach ($db->table('login_photos')->whereIn('id', $latestIds)->get()->getResultArray() as $r) {
+                    $photos[(int) $r['user_id']][] = $r;
+                }
+            }
+        }
 
         $holiday = UserStats::holidays($date, $date)[$date] ?? null;
         $off     = UserStats::isWeeklyOff($date);

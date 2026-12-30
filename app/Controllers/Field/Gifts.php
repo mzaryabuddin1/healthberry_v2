@@ -69,16 +69,16 @@ class Gifts extends BaseController
         $me = current_user();
         $p  = $this->request->getPost();
 
-        $item = (int) ($p['gift_item_id'] ?? 0);
         $qty  = (int) ($p['qty'] ?? 0);
+        $item = $this->giftItemId($p);
+        if ($item < 0) {
+            return redirect()->back()->withInput()->with('error', 'That gift is not available.');
+        }
         if (! $item || $qty < 1) {
-            return redirect()->back()->withInput()->with('error', 'Choose a gift and a quantity.');
+            return redirect()->back()->withInput()->with('error', 'Choose a gift, or type a new gift name, and enter a quantity.');
         }
         if ($qty > 1000) {
             return redirect()->back()->withInput()->with('error', 'That quantity is too large.');
-        }
-        if (! $db->table('gift_items')->where('id', $item)->where('is_active', 1)->countAllResults()) {
-            return redirect()->back()->withInput()->with('error', 'That gift is not available.');
         }
         $date = trim((string) ($p['expected_date'] ?? ''));
         if ($date !== '' && ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
@@ -95,6 +95,38 @@ class Gifts extends BaseController
         \App\Libraries\Notify::approversOf((int) $me['id'], 'Gift request', $me['name'] . ' asked for ' . $qty . ' gift unit(s).', 'admin/gifts');
 
         return redirect()->to('/field/gifts')->with('success', 'Request sent. The gifts show in your account once approved.');
+    }
+
+    /**
+     * Existing gift id, or a newly typed name saved as a gift item.
+     * Returns 0 when nothing usable was entered, and -1 when the name is an inactive gift.
+     */
+    private function giftItemId(array $p): int
+    {
+        $db   = db_connect();
+        $id   = (int) ($p['gift_item_id'] ?? 0);
+        $name = trim(preg_replace('/\s+/', ' ', (string) ($p['gift_name'] ?? '')) ?? '');
+        if ($id) {
+            $row = $db->table('gift_items')->where('id', $id)->get()->getRowArray();
+            if ($row && (int) $row['is_active'] === 1) {
+                return $id;
+            }
+        }
+        if ($name === '' || mb_strlen($name) > 150) {
+            return 0;
+        }
+        foreach ($db->table('gift_items')->get()->getResultArray() as $row) {
+            if (mb_strtolower(trim((string) $row['name'])) !== mb_strtolower($name)) {
+                continue;
+            }
+            return (int) $row['is_active'] === 1 ? (int) $row['id'] : -1;
+        }
+        $now = date('Y-m-d H:i:s');
+        $db->table('gift_items')->insert(['name' => $name, 'is_active' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        $newId = (int) $db->insertID();
+        audit('gift_item', $newId, 'created', $name);
+
+        return $newId;
     }
 
     public function cancel(int $id)

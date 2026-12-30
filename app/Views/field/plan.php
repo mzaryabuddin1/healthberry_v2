@@ -49,7 +49,9 @@
   var kept = new URLSearchParams(location.search).get('date');
   if (kept && kept >= dateIn.min) dateIn.value = kept;
   var page = parseInt(docs.getAttribute('data-page') || '10', 10) || 10;
-  var shown = page, city = docs.getAttribute('data-city') || 'all', search = '';
+  var shown = page, city = 'all', search = '';
+  var citySelStart = document.getElementById('citySel');
+  if (citySelStart) citySelStart.value = 'all';
   var more = document.getElementById('docMore'), moreBtn = document.getElementById('docMoreBtn'), moreNote = document.getElementById('docMoreNote');
   var cityLab = document.getElementById('cityLab'), pick = new URLSearchParams(location.search).get('doctor');
   function paint() {

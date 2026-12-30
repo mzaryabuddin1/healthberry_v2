@@ -59,11 +59,12 @@ class Team extends BaseController
         $sel  = (int) ($this->request->getGet('user') ?: $me['id']);
         $users = array_merge([['id' => $me['id'], 'name' => $me['name'] . ' (me)']], array_map(static fn ($m) => ['id' => $m['id'], 'name' => $m['name']], array_filter($this->members(), static fn ($m) => $m['is_active'])));
 
-        [$city, $cities] = Hb::planCity((int) $me['id'], (string) $this->request->getGet('city'));
+        // Always open on All, so every active doctor is listed. A city can still be chosen in the browser.
+        [, $cities] = \App\Libraries\Hb::planCity((int) $me['id'], '');
 
         return view('field/team_plan', [
             'title' => 'Plan visits', 'back' => 'field/team', 'hbf' => '', 'users' => $users, 'sel' => $sel, 'me' => $me,
-            'city' => $city, 'cities' => $cities, 'doctors' => Hb::cityDoctors($city),
+            'city' => 'all', 'cities' => $cities, 'doctors' => \App\Libraries\Hb::activeDoctors(),
         ]);
     }
 }
