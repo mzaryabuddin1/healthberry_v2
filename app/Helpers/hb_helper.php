@@ -121,6 +121,14 @@ if (! function_exists('distance_m')) {
     }
 }
 
+if (! function_exists('party_approval_on')) {
+    /** Settings switch. Off = a newly added doctor or chemist is active at once, with no Manager / Super Admin review. */
+    function party_approval_on(): bool
+    {
+        return (string) setting_val('party_approval', '1') !== '0';
+    }
+}
+
 if (! function_exists('setting_val')) {
     function setting_val(string $key, $default = null)
     {

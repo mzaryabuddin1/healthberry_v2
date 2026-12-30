@@ -323,6 +323,7 @@ class PartySpec
     /**
      * New doctor / chemist requested from the field app. Field Users go to Manager review first.
      * A Manager's doctor is active at once. A Manager's chemist still goes to Super Admin.
+     * While approval is switched off in Settings, every new doctor and chemist is active at once.
      *
      * @param  array<string, mixed> $files uploaded photos keyed by field name
      * @return array{ok: bool, message: string}
@@ -348,7 +349,8 @@ class PartySpec
         $dup = $db->table($c['table'])->select($name . ' AS n, area')->like($name, (string) $row[$name])->where('area', $row['area'])->get()->getRowArray();
         $now = date('Y-m-d H:i:s');
         $managerDoctor = $type === 'doctors' && $me['role'] === 'manager';
-        $status = $managerDoctor ? 'active' : ($me['role'] === 'manager' ? 'super_admin_review' : 'manager_review');
+        $activeNow = $managerDoctor || ! party_approval_on();
+        $status = $activeNow ? 'active' : ($me['role'] === 'manager' ? 'super_admin_review' : 'manager_review');
         $db->table($c['table'])->insert($row + [
             'status' => $status,
             'requested_by' => $me['id'], 'manager_by' => $managerDoctor ? $me['id'] : null,
@@ -360,13 +362,13 @@ class PartySpec
             self::saveDoctorProducts($id, self::productIds($post));
             self::rememberDoctorSpecialities($row);
         }
-        audit($type, $id, $managerDoctor ? 'created' : 'requested');
+        audit($type, $id, $activeNow ? 'created' : 'requested');
 
-        if (! $managerDoctor) {
+        if (! $activeNow) {
             \App\Libraries\Notify::approversOf((int) $me['id'], 'New ' . strtolower($c['label']) . ' to review', $row[$name] . ' was added by ' . $me['name'] . '.', 'admin/' . $type . '?status=' . ($me['role'] === 'manager' ? 'super_admin_review' : 'manager_review'));
         }
 
-        $msg = $managerDoctor
+        $msg = $activeNow
             ? $c['label'] . ' ' . $row[$name] . ' added and active.'
             : $c['label'] . ' ' . $row[$name] . ' submitted for review.';
         if ($dup) {

@@ -15,6 +15,9 @@
     <div class="hb-field" style="grid-column:1/-1"><label>Weekly off</label>
       <div class="hb-days"><?php foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $d): ?><label class="hb-day"><input type="checkbox" name="weekly_off[]" value="<?= $d ?>" <?= in_array($d, $off, true) ? 'checked' : '' ?>><span><?= $d ?></span></label><?php endforeach; ?></div>
       <div class="hb-sub">Weekly off days are not counted as absent. Public holidays are set on the <a href="<?= site_url('admin/holidays') ?>" style="color:var(--hb-primary)">Holidays</a> calendar.</div></div>
+    <div class="hb-field" style="grid-column:1/-1"><label>Doctor and chemist approval</label>
+      <label class="hb-switch"><input type="checkbox" name="party_approval" value="1" <?= (string) $v['party_approval'] !== '0' ? 'checked' : '' ?>><span></span> Require approval for new doctors and chemists</label>
+      <div class="hb-sub">On: new entries are reviewed before they can be used. Off: a new doctor or chemist is active at once and can be used straight away. Entries already waiting still need approval.</div></div>
   </div>
   <div class="hb-actions"><button class="hb-btn hb-btn-primary">Save settings</button></div>
 </form>

@@ -171,12 +171,12 @@ class Parties extends BaseController
 
         // A manager's doctor needs no approval. Chemists added by a manager still wait for Super Admin.
         $managerDoctor = $type === 'doctors' && $me['role'] === 'manager';
-        $activeNow = $me['role'] === 'super_admin' || $managerDoctor;
+        $activeNow = $me['role'] === 'super_admin' || $managerDoctor || ! party_approval_on();
         $row += [
             'status'       => $activeNow ? 'active' : 'super_admin_review',
             'requested_by' => $me['id'],
             'manager_by'   => $me['role'] === 'manager' ? $me['id'] : null,
-            'approved_by'  => $activeNow ? $me['id'] : null,
+            'approved_by'  => $me['role'] === 'super_admin' || $managerDoctor ? $me['id'] : null,
             'created_at'   => $now,
             'updated_at'   => $now,
         ];
@@ -187,7 +187,7 @@ class Parties extends BaseController
             PartySpec::rememberDoctorSpecialities($row);
         }
         audit($type, $newId, 'created');
-        if ($me['role'] === 'manager' && ! $managerDoctor) {
+        if ($me['role'] === 'manager' && ! $activeNow) {
             \App\Libraries\Notify::role('super_admin', 'New ' . strtolower($c['label']) . ' to approve', $row[$c['name']] . ' was added by ' . $me['name'] . '.', 'admin/' . $type . '?status=super_admin_review');
         }
 
