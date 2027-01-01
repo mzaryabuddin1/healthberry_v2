@@ -396,6 +396,14 @@ button.hb-cal-d.pick { cursor:pointer; } button.hb-cal-d.pick:hover { border-col
 
 .hb-radio input[type=radio], .hb-radio input[type=checkbox], .hb-switch ~ input { -webkit-appearance:auto; appearance:auto; width:16px; height:16px; flex:none; accent-color:var(--hb-primary); opacity:1; position:static; }
 
+/* Current photo on the edit form: small, big box on hover */
+.hb-photo-cur { display:flex; align-items:center; gap:12px; margin-top:8px; flex-wrap:wrap; }
+.hb-photo-prev { position:relative; display:inline-block; line-height:0; }
+.hb-photo-sm { width:72px; height:72px; object-fit:cover; border-radius:10px; border:1px solid rgb(var(--surface-line)); background:#f3f4f6; display:block; }
+.hb-photo-big { display:none; width:min(420px,80vw); box-sizing:content-box; position:absolute; left:0; bottom:calc(100% + 10px); z-index:50; padding:6px; background:#fff; border:1px solid rgb(var(--surface-line)); border-radius:12px; box-shadow:0 12px 32px rgba(0,0,0,.25); }
+.hb-photo-big img { display:block; width:100%; max-width:none; max-height:60vh; object-fit:contain; border-radius:8px; }
+.hb-photo-prev:hover .hb-photo-big, .hb-photo-prev:focus-visible .hb-photo-big { display:block; }
+
 /* FullCalendar + chart card polish */
 .hb-fc { --fc-border-color:#e5ebe7; --fc-today-bg-color:rgba(33,170,91,.08); --fc-button-bg-color:#fff; --fc-button-text-color:#374151; --fc-button-border-color:#d6dfd9; --fc-button-hover-bg-color:#eaf7ef; --fc-button-hover-border-color:#21aa5b; --fc-button-active-bg-color:#21aa5b; --fc-button-active-border-color:#21aa5b; --fc-event-border-color:transparent; font-size:13px; }
 .hb-fc .fc-toolbar-title { font-size:17px; font-weight:700; }
@@ -407,7 +415,7 @@ button.hb-cal-d.pick { cursor:pointer; } button.hb-cal-d.pick:hover { border-col
 .hb-fc .fc-daygrid-event { border-radius:6px; padding:1px 5px; font-size:11px; font-weight:600; margin:1px 3px; }
 .hb-fc .fc-theme-standard td, .hb-fc .fc-theme-standard th, .hb-fc .fc-theme-standard .fc-scrollgrid { border-color:var(--fc-border-color); }
 .hb-fc .hb-fc-off { background:#f3f4f6; }
-#progCal .fc-daygrid-day { cursor:default; } #progCal .fc-daygrid-day:hover { background:transparent; }
+#progCal .fc-daygrid-day { cursor:pointer; } #progCal .fc-event { cursor:pointer; }
 .hb-chartsec .hb-card, .hb-pgrid .hb-card { box-shadow:0 1px 2px rgba(16,24,40,.04), 0 4px 14px rgba(16,24,40,.04); }
 .hb-chartbox { height:auto; min-height:240px; }
 .hb-chartbox .apexcharts-canvas { margin:0 auto; }

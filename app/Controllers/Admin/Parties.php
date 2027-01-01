@@ -27,7 +27,7 @@ class Parties extends BaseController
         $db   = db_connect();
         $me   = current_user();
         $city = $me['role'] === 'super_admin' ? '' : Hb::userCity((int) $me['id']);
-        $list = new ListTable('admin/' . $type, ['q', 'status', 'city', 'specialty', 'by'], [
+        $list = new ListTable('admin/' . $type, ['q', 'status', 'city', 'specialty', 'by', 'activity'], [
             'name' => 't.' . $c['name'], 'area' => 't.area', 'city' => 't.city', 'contact' => 't.contact',
             'requester' => 'u.name', 'status' => 't.status', 'created' => 't.created_at',
         ]);
@@ -62,7 +62,7 @@ class Parties extends BaseController
             return $q;
         };
 
-        $q = $base()->select('t.*, u.name AS requester');
+        $q = $base()->select('t.*, u.name AS requester, u.role AS requester_role, ap.name AS approver, ap.role AS approver_role')->join('users ap', 'ap.id = t.approved_by', 'left');
         if ($type === 'doctors') {
             $q->select('ch.shop_name AS chemist_name')->join('chemists ch', 'ch.id = t.chemist_id', 'left');
         }
@@ -70,8 +70,13 @@ class Parties extends BaseController
             $q->groupStart()->like('t.' . $c['name'], $f['q'])->orLike('t.area', $f['q'])->orLike('t.contact', $f['q']);
             $q->orLike('t.' . ($type === 'doctors' ? 'clinic_name' : 'owner_name'), $f['q'])->groupEnd();
         }
-        if ($f['status'] !== '') {
+        if ($f['status'] === 'pending') {
+            $q->whereIn('t.status', ['manager_review', 'super_admin_review']);   // everything waiting for approval
+        } elseif ($f['status'] !== '') {
             $q->where('t.status', $f['status']);
+        }
+        if ($type === 'doctors' && in_array($f['activity'], ['0', '1'], true)) {
+            $q->where('t.activity', (int) $f['activity']);
         }
         if ($f['city'] !== '') {
             $q->where('t.city', $f['city']);
@@ -145,10 +150,14 @@ class Parties extends BaseController
         }
 
         $row = PartySpec::collect($type, $p);
+        $saved = $id ? $db->table($c['table'])->where('id', $id)->get()->getRowArray() : null;
+        $labels = ['nameplate_photo' => 'Nameplate photo', 'clinic_photo' => 'Clinic photo', 'shop_photo' => 'Shop photo'];
         foreach ($c['photos'] as $ph) {
             $path = Hb::saveImage($this->request->getFile($ph), $type);
             if ($path) {
                 $row[$ph] = $path;   // keep the old photo when none is uploaded
+            } elseif (empty($saved[$ph])) {
+                return redirect()->back()->withInput()->with('error', $labels[$ph] . ' is required (JPG, PNG or WebP).');
             }
         }
         $now = date('Y-m-d H:i:s');
@@ -220,20 +229,23 @@ class Parties extends BaseController
         $upd    = ['updated_at' => $now];
 
         // Who can act at which stage
-        $stage = $row['status'];
+        $stage  = $row['status'];
+        $bypass = false;
         $canManager = $me['role'] === 'manager' && $stage === 'manager_review';
         $canAdmin   = $me['role'] === 'super_admin' && in_array($stage, ['super_admin_review', 'manager_review', 'active'], true);
 
         if ($action === 'approve') {
             if ($canManager) {
-                $upd += ['status' => 'super_admin_review', 'manager_by' => $me['id']];
-            } elseif ($me['role'] === 'super_admin' && $stage === 'super_admin_review') {
+                // The manager's approval is the only one needed.
+                $upd += ['status' => 'active', 'manager_by' => $me['id'], 'approved_by' => $me['id'], 'return_reason' => null];
+            } elseif ($me['role'] === 'super_admin' && in_array($stage, ['manager_review', 'super_admin_review'], true)) {
                 $upd += ['status' => 'active', 'approved_by' => $me['id'], 'return_reason' => null];
+                $bypass = $stage === 'manager_review';   // Super Admin approved before the manager did
             } else {
                 return redirect()->back()->with('error', 'This record is not waiting for your approval.');
             }
         } elseif ($action === 'return' || $action === 'reject') {
-            if (! ($canManager || ($me['role'] === 'super_admin' && $stage === 'super_admin_review'))) {
+            if (! ($canManager || ($me['role'] === 'super_admin' && in_array($stage, ['manager_review', 'super_admin_review'], true)))) {
                 return redirect()->back()->with('error', 'This record is not waiting for your review.');
             }
             if ($reason === '') {
@@ -256,12 +268,19 @@ class Parties extends BaseController
         }
 
         $db->table($c['table'])->where('id', $id)->update($upd);
-        audit($type, $id, $action, $reason ?: null);
+        if ($bypass) {
+            audit($type, $id, 'approved_by_super_admin', 'Approved by Super Admin (' . $me['name'] . ') without waiting for the manager review');
+        } else {
+            audit($type, $id, $action, $reason ?: null);
+        }
         $label = $row[$c['name']] ?? $c['label'];
         $verb  = ['approve' => 'approved', 'return' => 'returned for changes', 'reject' => 'rejected', 'deactivate' => 'deactivated', 'reactivate' => 'reactivated'][$action] ?? $action;
-        if ($action === 'approve' && ($upd['status'] ?? '') === 'super_admin_review') {
-            \App\Libraries\Notify::role('super_admin', 'New ' . strtolower($c['label']) . ' to approve', $label . ' was approved by ' . $me['name'] . ' and needs your approval.', 'admin/' . $type . '?status=super_admin_review');
-            \App\Libraries\Notify::to((int) $row['requested_by'], ucfirst($c['label']) . ' approved by manager', $label . ' now waits for Super Admin.', 'admin/' . $type, 'field/' . $type);
+        if ($bypass) {
+            \App\Libraries\Notify::to((int) $row['requested_by'], ucfirst($c['label']) . ' approved', $label . ' was approved by Super Admin.', 'admin/' . $type, 'field/' . $type);
+            $req = $db->table('users')->select('manager_id')->where('id', (int) $row['requested_by'])->get()->getRowArray();
+            if (! empty($req['manager_id'])) {
+                \App\Libraries\Notify::to((int) $req['manager_id'], ucfirst($c['label']) . ' approved by Super Admin', $label . ' was approved directly by ' . $me['name'] . '. No action needed from you.', 'admin/' . $type);
+            }
         } elseif (in_array($action, ['approve', 'return', 'reject'], true)) {
             \App\Libraries\Notify::to((int) $row['requested_by'], ucfirst($c['label']) . ' ' . $verb, $label . ($reason !== '' ? ' - ' . $reason : ''), 'admin/' . $type, 'field/' . $type);
         }

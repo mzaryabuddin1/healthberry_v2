@@ -129,6 +129,12 @@ class Visits extends BaseController
             $errors[] = 'Repeat call blocked. Wait ' . $wait . ' more minute(s) after the previous call.';
         }
 
+        $cool = (int) setting_val('visit_cooldown_min', 10);
+        $prev = $cool > 0 ? $db->table('visits')->where('assigned_to', $me['id'])->whereIn('status', ['checked_in', 'completed'])->where('id !=', $id)->where('checkin_at >', date('Y-m-d H:i:s', $now - $cool * 60))->orderBy('checkin_at', 'DESC')->get()->getRowArray() : null;
+        if ($prev) {
+            $errors[] = 'Wait ' . ceil((strtotime($prev['checkin_at']) + $cool * 60 - $now) / 60) . ' more minute(s). The next visit can be marked ' . $cool . ' minutes after the previous one.';
+        }
+
         $reason = trim((string) ($p['exception_reason'] ?? ''));
         $upd = [
             'checkin_lat' => $lat, 'checkin_lng' => $lng, 'distance_m' => $dist,

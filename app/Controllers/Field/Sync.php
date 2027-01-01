@@ -24,6 +24,7 @@ class Sync extends BaseController
         $db    = db_connect();
         $today = date('Y-m-d');
         $gap   = (int) setting_val('repeat_gap_min', 10);
+        $cool  = (int) setting_val('visit_cooldown_min', 10);
 
         $att  = $db->table('attendance')->where('user_id', $me['id'])->where('att_date', $today)->where('status', 'present')->get()->getRowArray();
 
@@ -52,7 +53,7 @@ class Sync extends BaseController
 
         // Recent valid punches: the device uses them for the repeat-call (duplicate) rule while offline.
         $recent = [];
-        foreach ($db->table('visit_punches')->select('target_type, doctor_id, chemist_id, captured_at')->where('user_id', $me['id'])->where('is_duplicate', 0)->where('captured_at >=', date('Y-m-d H:i:s', time() - 6 * 3600))->get()->getResultArray() as $r) {
+        foreach ($db->table('visit_punches')->select('target_type, doctor_id, chemist_id, captured_at')->where('user_id', $me['id'])->where('is_duplicate', 0)->where('captured_at >=', date('Y-m-d H:i:s', time() - max(6 * 3600, $cool * 60)))->get()->getResultArray() as $r) {
             $recent[] = ['type' => $r['target_type'], 'id' => (int) ($r['doctor_id'] ?: $r['chemist_id']), 'at' => strtotime($r['captured_at']) * 1000];
         }
 
@@ -62,7 +63,7 @@ class Sync extends BaseController
             'now'      => time() * 1000,
             'today'    => $today,
             'user'     => ['id' => (int) $me['id'], 'name' => $me['name'], 'role' => $me['role']],
-            'settings' => ['radius_m' => (int) setting_val('geofence_radius_m', 150), 'gap_min' => $gap],
+            'settings' => ['radius_m' => (int) setting_val('geofence_radius_m', 150), 'gap_min' => $gap, 'cooldown_min' => $cool],
             'holiday'  => $hol['title'] ?? null,
             'attendance' => ['marked' => (bool) $att, 'marked_at' => $att['marked_at'] ?? null],
             'visits'   => $out,
@@ -191,6 +192,18 @@ class Sync extends BaseController
         $dup = $other ?: null;
         if (! $dup && in_array($v['status'], ['checked_in', 'completed'], true)) {
             $dup = $db->table('visit_punches')->where('visit_id', $v['id'])->where('is_duplicate', 0)->orderBy('id')->get()->getRowArray() ?: ['id' => null];
+        }
+
+        // Cool-down: a different visit cannot be marked until the set time has passed since the last one.
+        $cool = (int) setting_val('visit_cooldown_min', 10) * 60;
+        if (! $dup && $cool > 0) {
+            $near = $db->table('visit_punches')->where('user_id', $me['id'])->where('is_duplicate', 0)->where('visit_id !=', $v['id'])
+                ->where('captured_at >', date('Y-m-d H:i:s', $ts - $cool))->where('captured_at <', date('Y-m-d H:i:s', $ts + $cool))->orderBy('captured_at', 'DESC')->get()->getRowArray();
+            if ($near) {
+                $wait = (int) ceil((strtotime($near['captured_at']) + $cool - $ts) / 60);
+
+                return $this->reply(false, 'rejected', $label . ': marked too soon. The next visit needs a ' . ($cool / 60) . ' minute gap after the previous one (' . date('H:i', strtotime($near['captured_at'])) . ')' . ($wait > 0 ? ', about ' . $wait . ' more minute(s)' : '') . '.');
+            }
         }
 
         $now = date('Y-m-d H:i:s');

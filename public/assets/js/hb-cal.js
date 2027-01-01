@@ -36,7 +36,9 @@
   if (pc && window.HB_CAL) {
     new FullCalendar.Calendar(pc, {
       initialView: 'dayGridMonth', initialDate: HB_CAL.initial, firstDay: 1, height: 'auto', fixedWeekCount: false, headerToolbar: false,
-      dayMaxEvents: 4, events: HB_CAL.events, eventDisplay: 'block', showNonCurrentDates: false
+      dayMaxEvents: 4, events: HB_CAL.events, eventDisplay: 'block', showNonCurrentDates: false,
+      dateClick: function (i) { if (window.HBRoute) HBRoute.show(i.dateStr); },
+      eventClick: function (i) { if (window.HBRoute && i.event.startStr) HBRoute.show(i.event.startStr.slice(0, 10)); }
     }).render();
   }
 })();

@@ -13,6 +13,7 @@
   <div class="hbf-card" data-lat="<?= esc($r['lat'] ?? '', 'attr') ?>" data-lng="<?= esc($r['lng'] ?? '', 'attr') ?>">
     <div class="hbf-row"><h3><?= esc($type === 'doctors' ? doctor_label($r['name'], $r['city'] ?? '') : $r[$c['name']]) ?></h3><?= status_badge($r['status']) ?></div>
     <div class="hbf-muted"><?= esc($r['specialty'] ?? $r['owner_name'] ?? '') ?> · <?= esc($r['area']) ?><?= $type !== 'doctors' && ! empty($r['city']) ? ' · ' . esc($r['city']) : '' ?></div>
+    <?php if ($type === 'doctors'): ?><div class="hbf-muted">Activity: <b><?= (int) ($r['activity'] ?? 1) ? 'Yes' : 'No' ?></b></div><?php endif; ?>
     <div class="hbf-muted near-dist"><?= ($r['lat'] !== null && $r['lat'] !== '' && $r['lng'] !== null && $r['lng'] !== '') ? 'Distance: waiting for location' : 'Location not set' ?></div>
     <?php $t = []; foreach ([['morning_from', 'morning_to'], ['evening_from', 'evening_to'], ['open_from', 'open_to']] as [$a, $b]) { if (! empty($r[$a])) { $t[] = substr($r[$a], 0, 5) . '-' . substr((string) $r[$b], 0, 5); } } ?>
     <?php if ($t): ?><div class="hbf-muted"><?= esc(($r['clinic_days'] ?? $r['open_days'] ?? '') . ' · ' . implode(' / ', $t)) ?></div><?php endif; ?>

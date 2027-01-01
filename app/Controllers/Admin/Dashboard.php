@@ -56,7 +56,7 @@ class Dashboard extends BaseController
 
         $data['kpi'] = $this->kpi($ids);
 
-        $pendingDocsQ = $db->table('doctors')->where('status', $user['role'] === 'super_admin' ? 'super_admin_review' : 'manager_review');
+        $pendingDocsQ = $db->table('doctors')->whereIn('status', $user['role'] === 'super_admin' ? ['manager_review', 'super_admin_review'] : ['manager_review']);
         if ($user['role'] === 'manager') {
             $pendingDocsQ->whereIn('requested_by', array_values(array_diff($ids ?? [], [$user['id']])) ?: [0]);
         }
@@ -71,7 +71,7 @@ class Dashboard extends BaseController
             return $q->countAllResults();
         };
         $data['approvals'] = [
-            ['Doctor approvals', $pendingDocs, site_url('admin/doctors?status=' . ($user['role'] === 'super_admin' ? 'super_admin_review' : 'manager_review'))],
+            ['Doctor approvals', $pendingDocs, site_url('admin/doctors?status=' . ($user['role'] === 'super_admin' ? 'pending' : 'manager_review'))],
             ['Invoices to approve', $pendingInv, site_url('admin/invoices?status=submitted')],
             ['Leave requests', $scopeLeave(), site_url('admin/leaves?status=pending')],
             ['GPS exceptions', $visitQ()->where('exception_status', 'pending')->countAllResults(), site_url('admin/visits?exception=1')],

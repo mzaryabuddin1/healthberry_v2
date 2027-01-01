@@ -10,6 +10,8 @@
       <div class="hb-sub">How close a user must be to a doctor / chemist pin to mark the visit.</div></div>
     <div class="hb-field"><label>Duplicate call window (minutes) <span class="req">*</span></label><input class="hb-input" type="number" name="repeat_gap_min" min="0" max="1440" required value="<?= esc(old('repeat_gap_min', $v['repeat_gap_min'])) ?>">
       <div class="hb-sub">A second call on the same doctor inside this window is marked as a duplicate and does not count.</div></div>
+    <div class="hb-field"><label>Visit cool-down (minutes) <span class="req">*</span></label><input class="hb-input" type="number" name="visit_cooldown_min" min="0" max="360" required value="<?= esc(old('visit_cooldown_min', $v['visit_cooldown_min'])) ?>">
+      <div class="hb-sub">After a visit is marked, the next visit (any doctor or chemist) can only be marked once this many minutes have passed. 0 switches it off.</div></div>
     <div class="hb-field"><label>Default daily call target <span class="req">*</span></label><input class="hb-input" type="number" name="daily_doctor_target" min="1" max="100" required value="<?= esc(old('daily_doctor_target', $v['daily_doctor_target'])) ?>">
       <div class="hb-sub">Given to new users. Each person's own target is set on their profile.</div></div>
     <div class="hb-field" style="grid-column:1/-1"><label>Weekly off</label>

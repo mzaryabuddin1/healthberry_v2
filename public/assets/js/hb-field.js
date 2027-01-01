@@ -233,6 +233,14 @@
       items.forEach(function (i) { if (i.type === 'punch' && !i.failed && i.fields && +i.fields.party_id === v.party_id && i.fields.ptype === v.type) last = Math.max(last, i.captured_ms); });
       return last && now - last < gap ? last : 0;
     }
+    /** Time of the latest visit marked on this phone or already on the server (any doctor), if it is still inside the cool-down. */
+    function coolLast(items) {
+      var cd = (plan.settings.cooldown_min || 0) * 60000, now = Date.now(), last = 0;
+      if (!cd) return 0;
+      (plan.recent || []).forEach(function (r) { last = Math.max(last, r.at); });
+      items.forEach(function (i) { if (i.type === 'punch' && !i.failed) last = Math.max(last, i.captured_ms); });
+      return last && now - last < cd ? last : 0;
+    }
     function badgeFor(v, q) {
       if (q) return '<span class="hb-badge hb-badge-warning">Saved on device</span>';
       var tone = v.status === 'completed' || v.status === 'checked_in' ? 'success' : 'ink', lab = { planned: 'Planned', completed: 'Visited', checked_in: 'Checked in' }[v.status] || v.status;
@@ -312,6 +320,8 @@
       outAll().then(function (items) {
         var last = recentFor(v, items);
         if (last) { var gap = (plan.settings.gap_min || 10) * 60000; return alertBox('warning', 'Duplicate call', 'You already marked ' + v.name + ' at ' + hhmm(last) + '. A repeat within ' + plan.settings.gap_min + ' minutes counts as a duplicate. Try again after ' + hhmm(last + gap) + '.'); }
+        var cl = coolLast(items);
+        if (cl) { var cm = plan.settings.cooldown_min; return alertBox('warning', 'Please wait before the next visit', 'Your last visit was marked at ' + hhmm(cl) + '. The next visit can be marked ' + cm + ' minutes after it, from ' + hhmm(cl + cm * 60000) + '.'); }
         working('Getting your location...');
         return position().then(function (p) {
           done();

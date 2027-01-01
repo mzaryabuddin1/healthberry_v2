@@ -10,7 +10,7 @@ $defaults = $defaults ?? [];   // values pre-filled on a new record
 $val  = static fn (string $k) => old($k, $row[$k] ?? $defaults[$k] ?? '');
 $req  = '<span class="req" title="Required">*</span>';
 $photoLabels = ['nameplate_photo' => 'Nameplate photo', 'clinic_photo' => 'Clinic photo', 'shop_photo' => 'Shop photo'];
-$photoRequired = $mob;   // on site: camera photos are mandatory for Field Users
+$photoRequired = $mob;   // on site: camera photos are mandatory for Field Users. In the back office they are mandatory too, unless one is already saved.
 ?>
 <div class="<?= $mob ? '' : 'hb-form-grid' ?>">
   <?php foreach ($fields as $fd): [$name, $label, $type, $required] = $fd; $opts = $fd[4] ?? []; ?>
@@ -37,6 +37,11 @@ $photoRequired = $mob;   // on site: camera photos are mandatory for Field Users
           <option value="">Select city</option>
           <?php foreach (city_options() as $prov => $cs): ?><optgroup label="<?= esc($prov) ?>"><?php foreach ($cs as $cn): if ($cn === $cur) $found = true; ?><option value="<?= esc($cn) ?>" <?= $cn === $cur ? 'selected' : '' ?>><?= esc($cn) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?>
           <?php if ($cur !== '' && ! $found): ?><option value="<?= esc($cur) ?>" selected><?= esc($cur) ?></option><?php endif; ?>
+        </select>
+      <?php elseif ($type === 'yesno'): $cur = (string) $val($name); $cur = $cur === '0' ? '0' : '1'; ?>
+        <select class="<?= $ui ?>-select" id="f_<?= $name ?>" name="<?= $name ?>">
+          <option value="1" <?= $cur === '1' ? 'selected' : '' ?>>Yes</option>
+          <option value="0" <?= $cur === '0' ? 'selected' : '' ?>>No</option>
         </select>
       <?php elseif ($type === 'chemist'): $cur = (string) $val($name);
           // Active chemists, plus the one already linked even if it is no longer active.
@@ -100,9 +105,18 @@ $photoRequired = $mob;   // on site: camera photos are mandatory for Field Users
 <div class="<?= $mob ? '' : 'hb-form-grid' ?>" style="margin-top:14px">
   <?php foreach ($c['photos'] as $ph): ?>
     <div class="<?= $ui ?>-field">
-      <label for="f_<?= $ph ?>"><?= $photoLabels[$ph] ?> <?= $photoRequired ? $req : '' ?></label>
-      <input class="<?= $ui ?>-input" id="f_<?= $ph ?>" type="file" name="<?= $ph ?>" accept="image/*" <?= $mob ? 'capture="environment"' : '' ?> <?= $photoRequired ? 'required' : '' ?>>
-      <?php if (! empty($row[$ph])): ?><a href="<?= base_url($row[$ph]) ?>" target="_blank" class="hb-sub" style="color:var(--hb-primary)">Current photo</a><?php endif; ?>
+      <?php $need = $photoRequired || empty($row[$ph]); ?>
+      <label for="f_<?= $ph ?>"><?= $photoLabels[$ph] ?> <?= $need ? $req : '' ?></label>
+      <input class="<?= $ui ?>-input" id="f_<?= $ph ?>" type="file" name="<?= $ph ?>" accept="image/*" <?= $mob ? 'capture="environment"' : '' ?> <?= $need ? 'required' : '' ?>>
+      <?php if (! empty($row[$ph])): ?>
+        <div class="hb-photo-cur">
+          <a class="hb-photo-prev" href="<?= base_url($row[$ph]) ?>" target="_blank" rel="noopener" title="Open full size">
+            <img class="hb-photo-sm" src="<?= base_url($row[$ph]) ?>" alt="Current <?= esc(strtolower($photoLabels[$ph]), 'attr') ?>" loading="lazy">
+            <span class="hb-photo-big"><img src="<?= base_url($row[$ph]) ?>" alt="" loading="lazy"></span>
+          </a>
+          <span class="hb-sub">Current photo. Hover to enlarge. Choose a file only to replace it.</span>
+        </div>
+      <?php endif; ?>
     </div>
   <?php endforeach; ?>
 </div>

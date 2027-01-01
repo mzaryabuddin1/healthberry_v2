@@ -35,6 +35,7 @@ class PartySpec
                 ['contact', 'Contact / mobile', 'tel', false],
                 ['email', 'Email', 'email', false],
                 ['clinic_name', 'Clinic / hospital name', 'text', true],
+                ['activity', 'Activity', 'yesno', false],
                 ['chemist_id', 'Chemist', 'chemist', false],
                 ['city', 'City', 'city', false],
                 ['area', 'Area', 'text', true],
@@ -88,6 +89,9 @@ class PartySpec
             if ($f[2] === 'text' || $f[2] === 'tel' || $f[2] === 'city') {
                 $r[] = 'max_length[191]';
             }
+            if ($f[2] === 'yesno') {
+                $r[] = 'in_list[0,1]';
+            }
             if ($f[2] === 'chemist') {
                 $r[] = 'is_not_unique[chemists.id]';
             }
@@ -126,6 +130,7 @@ class PartySpec
             $row[$n] = ($v === '' || $v === null) ? null : $v;
         }
         if ($type === 'doctors') {
+            $row['activity'] = (string) ($row['activity'] ?? '1') === '0' ? 0 : 1;   // Yes unless the form says No
             if (is_string($row['specialty'] ?? null)) {
                 $row['specialty'] = self::canonicalSpeciality($row['specialty']);
             }

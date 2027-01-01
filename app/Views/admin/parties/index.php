@@ -1,10 +1,11 @@
 <?= $this->extend('layouts/admin') ?>
 <?= $this->section('content') ?>
-<?php $me = current_user(); $stages = ['manager_review', 'super_admin_review', 'active', 'returned', 'rejected', 'inactive']; ?>
+<?php $me = current_user(); $stages = ['pending' => 'Waiting for approval', 'manager_review' => 'Manager review', 'super_admin_review' => 'Super Admin review', 'active' => 'Active', 'returned' => 'Returned', 'rejected' => 'Rejected', 'inactive' => 'Inactive']; ?>
 <form class="hb-filters" method="get" style="margin-bottom:12px">
   <?= $list->hidden() ?>
   <?= $list->search($type === 'doctors' ? 'Name, clinic, area or contact' : 'Shop, owner, area or contact') ?>
-  <?= $list->select('status', 'All statuses', array_combine($stages, array_map(static fn ($s) => ucwords(str_replace('_', ' ', $s)), $stages))) ?>
+  <?= $list->select('status', 'All statuses', $stages) ?>
+  <?php if ($type === 'doctors'): ?><?= $list->select('activity', 'All activity', ['1' => 'Activity: Yes', '0' => 'Activity: No']) ?><?php endif; ?>
   <?= $list->select('city', 'All cities', $cities) ?>
   <?php if ($type === 'doctors'): ?><?= $list->select('specialty', 'All specialities', $specialties) ?><?php endif; ?>
   <?= $list->select('by', 'Requested by anyone', $requesters) ?>
@@ -46,13 +47,15 @@
       <td><?= esc($r['city'] ?: '-') ?></td>
       <td><?= esc($r['contact']) ?></td>
       <td><?= esc($r['requester'] ?? '-') ?></td>
-      <td><?= status_badge($stage) ?></td>
+      <td><?= status_badge($stage) ?>
+        <?php if ($type === 'doctors'): ?><div class="hb-sub">Activity: <b><?= (int) ($r['activity'] ?? 1) ? 'Yes' : 'No' ?></b></div><?php endif; ?>
+        <?php if ($stage === 'active' && ! empty($r['approver'])): ?><div class="hb-sub">Approved by <?= esc($r['approver']) ?><?= ($r['approver_role'] ?? '') === 'super_admin' && ($r['requester_role'] ?? '') === 'field_user' && empty($r['manager_by']) ? ' <span title="Super Admin approved before the manager">(Super Admin)</span>' : '' ?></div><?php endif; ?></td>
       <td style="white-space:nowrap"><?= $r['created_at'] ? esc(date('d M Y', strtotime($r['created_at']))) : '-' ?></td>
       <td>
         <a class="hb-btn hb-btn-outline hb-btn-sm" style="margin-bottom:6px" href="<?= site_url("admin/$type/{$r['id']}/edit") ?>">Edit</a>
         <?php
           $actManager = $me['role'] === 'manager' && $stage === 'manager_review';
-          $actAdmin   = $me['role'] === 'super_admin' && $stage === 'super_admin_review';
+          $actAdmin   = $me['role'] === 'super_admin' && in_array($stage, ['manager_review', 'super_admin_review'], true);
         ?>
         <?php if ($actManager || $actAdmin): ?>
           <form method="post" data-confirm="Approve this record?" action="<?= site_url("admin/$type/{$r['id']}/approve") ?>" class="hb-actions" style="margin-bottom:6px"><?= csrf_field() ?>
