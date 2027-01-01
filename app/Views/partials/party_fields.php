@@ -38,11 +38,8 @@ $photoRequired = $mob;   // on site: camera photos are mandatory for Field Users
           <?php foreach (city_options() as $prov => $cs): ?><optgroup label="<?= esc($prov) ?>"><?php foreach ($cs as $cn): if ($cn === $cur) $found = true; ?><option value="<?= esc($cn) ?>" <?= $cn === $cur ? 'selected' : '' ?>><?= esc($cn) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?>
           <?php if ($cur !== '' && ! $found): ?><option value="<?= esc($cur) ?>" selected><?= esc($cur) ?></option><?php endif; ?>
         </select>
-      <?php elseif ($type === 'yesno'): $cur = (string) $val($name); $cur = $cur === '0' ? '0' : '1'; ?>
-        <select class="<?= $ui ?>-select" id="f_<?= $name ?>" name="<?= $name ?>">
-          <option value="1" <?= $cur === '1' ? 'selected' : '' ?>>Yes</option>
-          <option value="0" <?= $cur === '0' ? 'selected' : '' ?>>No</option>
-        </select>
+      <?php elseif ($type === 'yesno'): $on = (string) $val($name) === '1'; ?>
+        <label class="hb-switch" style="min-height:42px"><input type="checkbox" id="f_<?= $name ?>" name="<?= $name ?>" value="1" <?= $on ? 'checked' : '' ?> onchange="this.parentNode.querySelector('.hb-yn').textContent = this.checked ? 'Yes' : 'No'"><span></span> <b class="hb-yn"><?= $on ? 'Yes' : 'No' ?></b></label>
       <?php elseif ($type === 'chemist'): $cur = (string) $val($name);
           // Active chemists, plus the one already linked even if it is no longer active.
           $list = db_connect()->table('chemists')->select('id, shop_name, area')->groupStart()->where('status', 'active')->orWhere('id', (int) $cur)->groupEnd()->orderBy('shop_name')->get()->getResultArray(); ?>

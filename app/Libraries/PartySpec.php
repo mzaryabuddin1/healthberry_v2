@@ -130,7 +130,7 @@ class PartySpec
             $row[$n] = ($v === '' || $v === null) ? null : $v;
         }
         if ($type === 'doctors') {
-            $row['activity'] = (string) ($row['activity'] ?? '1') === '0' ? 0 : 1;   // Yes unless the form says No
+            $row['activity'] = (string) ($row['activity'] ?? '0') === '1' ? 1 : 0;   // No unless the toggle is on
             if (is_string($row['specialty'] ?? null)) {
                 $row['specialty'] = self::canonicalSpeciality($row['specialty']);
             }

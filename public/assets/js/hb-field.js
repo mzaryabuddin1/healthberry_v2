@@ -450,6 +450,7 @@
           return;
         }
         var el = form.querySelector('[name="' + k + '"]'); if (!el) return;
+        if (el.type === 'checkbox') { el.checked = v === '1'; fire(el, 'change'); return; }
         var pills = el.type === 'hidden' && el.closest('[data-pills]');
         if (pills) {
           var input = pills.querySelector('.hb-pills-input');
